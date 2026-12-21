@@ -158,6 +158,15 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
       monthlyUsd: { min: 0, max: round2(1 * PRICES.cloudwatchLogs.ingestGb) },
       note: '5 GB/month free.',
     },
+    {
+      name: 'Alerts (3 alarms + email)',
+      aws: 'CloudWatch Alarms + SNS',
+      module: 'aws-starter',
+      purpose: 'Emails you when the app crashes, returns server errors or is throttled.',
+      keepsRunning: false,
+      monthlyUsd: { min: 0, max: 0.3 },
+      note: '10 alarms and 1,000 emails/month are free; $0.10 per alarm-month beyond that.',
+    },
   ];
   if (secrets.length) {
     resources.push({

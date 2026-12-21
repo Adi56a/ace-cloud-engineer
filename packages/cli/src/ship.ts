@@ -32,7 +32,7 @@ export function renderPlan(plan: ShipPlan): string {
         ? usd(r.monthlyUsd.min)
         : `${usd(r.monthlyUsd.min)}–${usd(r.monthlyUsd.max)}`;
     L.push(
-      `  ${r.keepsRunning ? 'RUNS 24/7' : 'storage  '}  ${r.aws.padEnd(16)} ${cost.padStart(14)}/mo  ${r.name}`,
+      `  ${r.keepsRunning ? 'RUNS 24/7' : 'idle = $0'}  ${r.aws.padEnd(16)} ${cost.padStart(14)}/mo  ${r.name}`,
     );
     if (r.note) L.push(`               ${r.note}`);
   }

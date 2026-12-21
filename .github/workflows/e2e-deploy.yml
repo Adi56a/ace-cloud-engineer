@@ -97,6 +97,14 @@ jobs:
           [ "$GOT" = "$SECRET_HASH" ] || { echo "::error::secret not delivered (got $GOT)"; exit 1; }
           echo "Secret delivered from SSM (hash prefix matches)"
 
+      - name: Alerts exist (3 alarms wired to the alert topic)
+        run: |
+          TOPIC=$(tofu -chdir=/tmp/app/infra/app output -raw alert_topic_arn)
+          aws sns get-topic-attributes --topic-arn "$TOPIC" --query 'Attributes.TopicArn' --output text
+          N=$(aws cloudwatch describe-alarms --alarm-name-prefix "ace-$APP-" \
+                --query "length(MetricAlarms[?contains(AlarmActions, '$TOPIC')])")
+          echo "alarms wired to topic: $N"
+          [ "$N" = 3 ]
       - name: Version 2 - update in place (new image, same URL)
         run: |
           printf '// v2\n' >> /tmp/app/server.js

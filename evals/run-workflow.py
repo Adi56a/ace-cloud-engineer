@@ -22,7 +22,8 @@ def main() -> int:
     vars_ = dict(a.split("=", 1) for a in sys.argv[4::2]) if "--var" in sys.argv else {}
     wf = yaml.safe_load(open(wf_path, encoding="utf8"))
     env = dict(os.environ)
-    env.update({k: str(v) for k, v in (wf.get("env") or {}).items()})
+    for k, v in (wf.get("env") or {}).items():
+        env[k] = re.sub(r"\$\{\{\s*vars\.(\w+)\s*\}\}", lambda m: vars_.get(m.group(1), ""), str(v))
     job = next(iter(wf["jobs"].values()))
     outcomes: dict[str, str] = {}
     failed = False

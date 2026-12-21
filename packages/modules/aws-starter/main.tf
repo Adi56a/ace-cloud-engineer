@@ -120,3 +120,64 @@ resource "aws_lambda_permission" "invoke" {
 
 output "url" { value = trimsuffix(aws_lambda_function_url.app.function_url, "/") }
 output "function_name" { value = aws_lambda_function.app.function_name }
+
+# ---------------------------------------------------------------------------------------------
+# Alerts: email when the app crashes, returns server errors or is throttled.
+# SNS email is free for the first 1,000 emails a month; CloudWatch gives 10 alarms free forever
+# (3 per app here, $0.10 per alarm-month after that). AWS sends a confirmation email first.
+# ---------------------------------------------------------------------------------------------
+variable "alert_email" {
+  description = "Email address for alerts. Empty: alarms still exist and show in the console, but nobody is emailed."
+  type        = string
+  default     = ""
+}
+
+resource "aws_sns_topic" "alerts" {
+  name = "ace-${var.app_name}-alerts"
+}
+
+resource "aws_sns_topic_subscription" "email" {
+  count     = var.alert_email == "" ? 0 : 1
+  topic_arn = aws_sns_topic.alerts.arn
+  protocol  = "email"
+  endpoint  = var.alert_email
+}
+
+locals {
+  alarms = {
+    crashes = {
+      metric    = "Errors"
+      threshold = 1
+      text      = "The app crashed or timed out at least once in 5 minutes."
+    }
+    server-errors = {
+      metric    = "Url5xxCount"
+      threshold = 5
+      text      = "The app returned 5 or more server errors (HTTP 5xx) in 5 minutes."
+    }
+    throttled = {
+      metric    = "Throttles"
+      threshold = 1
+      text      = "Requests were turned away because the app hit its concurrency limit."
+    }
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "app" {
+  for_each            = local.alarms
+  alarm_name          = "ace-${var.app_name}-${each.key}"
+  alarm_description   = each.value.text
+  namespace           = "AWS/Lambda"
+  metric_name         = each.value.metric
+  dimensions          = { FunctionName = aws_lambda_function.app.function_name }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = each.value.threshold
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+  ok_actions          = [aws_sns_topic.alerts.arn]
+}
+
+output "alert_topic_arn" { value = aws_sns_topic.alerts.arn }
