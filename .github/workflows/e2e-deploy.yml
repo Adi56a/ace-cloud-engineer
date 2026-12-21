@@ -1,0 +1,101 @@
+# End-to-end test of ACE Ship against a real AWS account, then a full teardown.
+# Uses exactly what `ace ship --write` generates (Dockerfile with Lambda Web Adapter, infra/ with the
+# S3 backend) and the GitHub OIDC deploy role created by aws-bootstrap. Cost per run: ~$0.
+# The values below are identifiers, not secrets: the role can only be assumed from this repo's main branch.
+name: E2E Deploy (real AWS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/e2e-deploy.yml", "evals/apps/hello-node/**"]
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: e2e-deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  ACE_ROLE_ARN: arn:aws:iam::555634208452:role/ace-acetest-deploy
+  ACE_STATE_BUCKET: ace-acetest-state-20261221155257313200000001
+  ACE_ECR_URL: 555634208452.dkr.ecr.us-east-1.amazonaws.com/ace-acetest
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Build ACE
+        run: |
+          corepack enable pnpm
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Generate deployment files (ace ship --write)
+        run: |
+          cp -r evals/apps/hello-node /tmp/app
+          ACE_HOME=/tmp/acehome node packages/cli/dist/index.js ship /tmp/app --write --repo "$GITHUB_REPOSITORY" --name acetest
+          echo "--- generated Dockerfile"; cat /tmp/app/Dockerfile
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.ACE_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_wrapper: false
+      - name: Version 1 - build, push, deploy
+        run: |
+          IMAGE="$ACE_ECR_URL:e2e-${GITHUB_SHA::12}-${GITHUB_RUN_ATTEMPT}-v1"
+          docker build --provenance=false -t "$IMAGE" /tmp/app
+          docker push "$IMAGE"
+          echo "IMAGE_V1=$IMAGE" >> "$GITHUB_ENV"
+          cd /tmp/app/infra/app
+          tofu init -input=false -backend-config="bucket=$ACE_STATE_BUCKET" -backend-config="region=$AWS_REGION"
+          tofu apply -input=false -auto-approve -var "image=$IMAGE" -var "env_app_version=v1"
+      - name: Version 1 - health check
+        run: |
+          URL=$(tofu -chdir=/tmp/app/infra/app output -raw url)
+          echo "URL=$URL" >> "$GITHUB_ENV"
+          for i in $(seq 1 30); do
+            if curl -fsS "$URL/api/health"; then echo; break; fi
+            [ "$i" = 30 ] && { echo "::error::health check failed"; exit 1; }
+            sleep 5
+          done
+          BODY=$(curl -fsS "$URL/")
+          echo "$BODY"
+          echo "$BODY" | grep -q "version v1"
+      - name: Version 2 - update in place (new image, same URL)
+        run: |
+          printf '// v2\n' >> /tmp/app/server.js
+          IMAGE="$ACE_ECR_URL:e2e-${GITHUB_SHA::12}-${GITHUB_RUN_ATTEMPT}-v2"
+          docker build --provenance=false -t "$IMAGE" /tmp/app
+          docker push "$IMAGE"
+          echo "IMAGE_V2=$IMAGE" >> "$GITHUB_ENV"
+          tofu -chdir=/tmp/app/infra/app apply -input=false -auto-approve -var "image=$IMAGE" -var "env_app_version=v2"
+          sleep 5
+          BODY=$(curl -fsS "$URL/")
+          echo "$BODY"
+          echo "$BODY" | grep -q "version v2"
+          [ "$(tofu -chdir=/tmp/app/infra/app output -raw url)" = "$URL" ]
+      - name: Measure cold and warm response time
+        run: |
+          for i in 1 2 3; do curl -s -o /dev/null -w "request $i: %{time_total}s\n" "$URL/api/health"; done
+      - name: Teardown (always)
+        if: always()
+        run: |
+          if [ -d /tmp/app/infra/app/.terraform ]; then
+            tofu -chdir=/tmp/app/infra/app destroy -input=false -auto-approve -var "image=${IMAGE_V2:-${IMAGE_V1:-none}}" || true
+          fi
+          for tag in "${IMAGE_V1##*:}" "${IMAGE_V2##*:}"; do
+            [ -n "$tag" ] && aws ecr batch-delete-image --repository-name ace-acetest --image-ids imageTag="$tag" >/dev/null || true
+          done
+          echo "Remaining Lambda functions:"; aws lambda list-functions --query "Functions[?starts_with(FunctionName,'ace-')].FunctionName" --output text
+          echo "Remaining images:"; aws ecr list-images --repository-name ace-acetest --query "length(imageIds)"
