@@ -1,0 +1,20 @@
+{
+  "name": "express-ts",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "express": "5.1.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/express": "5.0.3",
+    "@types/node": "22.20.8"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

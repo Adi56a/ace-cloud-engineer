@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { detectApp, loadWorkspace } from '@ace/engine';
 import { describe, expect, it } from 'vitest';
@@ -61,14 +62,23 @@ describe('ship bundler', () => {
   });
 });
 
-describe('real sample apps (evals/apps)', () => {
-  const app = (name: string) => join(__dirname, '../../../evals/apps', name);
-  it.each(['hello-node', 'hello-fastapi', 'hello-next'])(
-    '%s plans without blockers',
-    async (name) => {
-      const p = planShip(await detectApp(await loadWorkspace(app(name))), { appName: name });
-      expect(p.blockers).toEqual([]);
-      expect(p.service.health).toBe('/api/health');
-    },
-  );
+describe('deploy corpus (evals/apps)', () => {
+  const root = join(__dirname, '../../../evals/apps');
+  const apps = readdirSync(root).filter((n) => !n.startsWith('.'));
+  const plan = async (name: string) =>
+    planShip(await detectApp(await loadWorkspace(join(root, name))), { appName: name });
+
+  it('has at least 30 apps', () => expect(apps.length).toBeGreaterThanOrEqual(30));
+  it.each(apps)('%s plans without blockers and finds a health route', async (name) => {
+    const p = await plan(name);
+    expect(p.blockers).toEqual([]);
+    expect(p.service.healthDetected).toBe(true);
+  });
+  it('follows router mounts for the health route', async () => {
+    expect((await plan('express-router')).service.health).toBe('/api/health');
+  });
+  it('finds a FastAPI app inside a package', async () => {
+    expect((await plan('fastapi-app-package')).service.asgiApp).toBe('app.main:app');
+    expect((await plan('fastapi-basic')).service.asgiApp).toBe('main:app');
+  });
 });

@@ -131,14 +131,26 @@ jobs:
             echo "== $d"; tofu -chdir="$d" init -backend=false -input=false >/dev/null && tofu -chdir="$d" validate
           done
 
-  ship-containers:
-    name: Generated container works (${{ matrix.app }})
-    needs: check
+  corpus-list:
+    name: List deploy corpus
     runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.list.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: list
+        run: echo "apps=$(ls evals/apps | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+
+  ship-containers:
+    name: Ship ${{ matrix.app }}
+    needs: [check, corpus-list]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
+      max-parallel: 15
       matrix:
-        app: [hello-node, hello-fastapi, hello-next]
+        app: ${{ fromJSON(needs.corpus-list.outputs.apps) }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -152,17 +164,28 @@ jobs:
           pnpm build
       - name: Generate files with ace ship --write
         run: |
-          cp -r evals/apps/${{ matrix.app }} /tmp/app
-          ACE_HOME=/tmp/acehome node packages/cli/dist/index.js ship /tmp/app --write --repo example/app --name ci-${{ matrix.app }}
-          PORT=$(node packages/cli/dist/index.js ship /tmp/app --json --name x | jq -r .service.port)
-          echo "APP_PORT=$PORT" >> "$GITHUB_ENV"
-      - name: Build and run the container (no AWS)
+          cp -r "evals/apps/${{ matrix.app }}" /tmp/app
+          ACE_HOME=/tmp/acehome node packages/cli/dist/index.js ship /tmp/app --write --repo example/app --name ci-app
+          node packages/cli/dist/index.js ship /tmp/app --json --name ci-app > /tmp/plan.json
+          echo "APP_PORT=$(jq -r .service.port /tmp/plan.json)" >> "$GITHUB_ENV"
+          echo "APP_HEALTH=$(jq -r .service.health /tmp/plan.json)" >> "$GITHUB_ENV"
+          grep -E '^(FROM|RUN|CMD)' /tmp/app/Dockerfile
+      - name: Build the generated container
+        run: docker build --provenance=false -t ace-ci /tmp/app || { echo "::warning::build failed, retrying once"; sleep 20; docker build --provenance=false -t ace-ci /tmp/app; }
+      - name: Run it and check health and home page
         run: |
-          docker build --provenance=false -t ace-ci /tmp/app || { echo "::warning::build failed, retrying once"; sleep 20; docker build --provenance=false -t ace-ci /tmp/app; }
           docker run -d --name app -p 18080:$APP_PORT -e APP_VERSION=ci ace-ci
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:18080/api/health; then echo; break; fi
-            [ "$i" = 30 ] && { docker logs app; echo "::error::container never became healthy"; exit 1; }
+          for i in $(seq 1 45); do
+            if curl -fsS "http://127.0.0.1:18080$APP_HEALTH"; then echo; break; fi
+            [ "$i" = 45 ] && { docker logs app; echo "::error::container never became healthy at $APP_HEALTH"; exit 1; }
             sleep 2
           done
-          curl -fsS http://127.0.0.1:18080/ | tee /dev/stderr | grep -q "version ci"
+          BODY=$(curl -fsS http://127.0.0.1:18080/)
+          echo "$BODY" | head -c 300; echo
+          case "${{ matrix.app }}" in
+            hello-*) echo "$BODY" | grep -q "deployed by ACE" ;;
+            *) echo "$BODY" | grep -q "ACE corpus ${{ matrix.app }}" ;;
+          esac
+      - name: Container logs
+        if: failure()
+        run: docker logs app 2>&1 | tail -50 || true

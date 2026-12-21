@@ -26,6 +26,8 @@ export interface ShipPlan {
     health: string;
     healthDetected: boolean;
     memory: number;
+    /** Python ASGI app for uvicorn, e.g. "app.main:app" (FastAPI only). */
+    asgiApp?: string | undefined;
   };
   /** Env vars that look secret: stored by the user in SSM Parameter Store, values never seen by ACE. */
   secrets: string[];
@@ -186,6 +188,9 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
       health,
       healthDetected: Boolean(s?.health),
       memory: 1024,
+      ...(stack === 'fastapi'
+        ? { asgiApp: s?.start?.startsWith('uvicorn ') ? s.start.slice(8) : 'main:app' }
+        : {}),
     },
     secrets,
     env: plain,

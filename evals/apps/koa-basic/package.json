@@ -1,0 +1,14 @@
+{
+  "name": "koa-basic",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "koa": "3.0.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

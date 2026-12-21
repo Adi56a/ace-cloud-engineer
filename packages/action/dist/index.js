@@ -21168,6 +21168,7 @@ ${pyproject}`.toLowerCase();
   const service = Service.parse({
     path: dir,
     stack: isFastApi ? "fastapi" : "python",
+    start: isFastApi ? await detectAsgiStart(ws, dir) : void 0,
     frameworks,
     packageManager: pm,
     port: isFastApi ? 8e3 : void 0,
@@ -21176,6 +21177,19 @@ ${pyproject}`.toLowerCase();
     confidence: isFastApi ? 0.85 : 0.5
   });
   return { name: "", service };
+}
+async function detectAsgiStart(ws, dir) {
+  const prefix = dir === "." ? "" : `${dir}/`;
+  const files = ws.filesUnder(dir).filter((p) => p.endsWith(".py") && !/(^|\/)(tests?|\.venv|venv)\//.test(p)).sort((a, b) => a.split("/").length - b.split("/").length).slice(0, 400);
+  for (const f of files) {
+    const text = await ws.read(f);
+    const m = text && /^(\w+)\s*=\s*FastAPI\(/m.exec(text);
+    if (m?.[1]) {
+      const mod = f.slice(prefix.length).replace(/\.py$/, "").replace(/\//g, ".").replace(/\.__init__$/, "");
+      return `uvicorn ${mod}:${m[1]}`;
+    }
+  }
+  return void 0;
 }
 async function detectPort(ws, dir) {
   for (const f of ws.filesUnder(dir).filter((p) => /\.[cm]?[jt]s$/.test(p)).slice(0, 400)) {
@@ -21198,8 +21212,12 @@ async function detectHealthRoute(ws, dir) {
   for (const f of files.filter((p) => /\.(?:[cm]?[jt]s|py)$/.test(p)).slice(0, 600)) {
     const text = await ws.read(f);
     const m = text && /['"`](\/(?:api\/)?(?:health|healthz|ready|readyz|status))['"`]/.exec(text);
-    if (m?.[1])
+    if (m?.[1]) {
+      const mount = /\.use\(\s*['"`](\/[\w-]+)['"`]\s*,\s*\w+/.exec(text ?? "");
+      if (mount?.[1] && /Router\(/.test(text ?? "") && !m[1].startsWith(`${mount[1]}/`))
+        return `${mount[1]}${m[1]}`;
       return m[1];
+    }
   }
   return void 0;
 }

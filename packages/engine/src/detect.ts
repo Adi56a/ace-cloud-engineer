@@ -214,6 +214,7 @@ async function detectPythonService(ws: Workspace, dir: string): Promise<Detected
   const service = Service.parse({
     path: dir,
     stack: isFastApi ? 'fastapi' : 'python',
+    start: isFastApi ? await detectAsgiStart(ws, dir) : undefined,
     frameworks,
     packageManager: pm,
     port: isFastApi ? 8000 : undefined,
@@ -222,6 +223,29 @@ async function detectPythonService(ws: Workspace, dir: string): Promise<Detected
     confidence: isFastApi ? 0.85 : 0.5,
   });
   return { name: '', service };
+}
+
+/** Finds `name = FastAPI(` and returns the uvicorn command for it, e.g. `uvicorn app.main:app`. */
+async function detectAsgiStart(ws: Workspace, dir: string): Promise<string | undefined> {
+  const prefix = dir === '.' ? '' : `${dir}/`;
+  const files = ws
+    .filesUnder(dir)
+    .filter((p) => p.endsWith('.py') && !/(^|\/)(tests?|\.venv|venv)\//.test(p))
+    .sort((a, b) => a.split('/').length - b.split('/').length)
+    .slice(0, 400);
+  for (const f of files) {
+    const text = await ws.read(f);
+    const m = text && /^(\w+)\s*=\s*FastAPI\(/m.exec(text);
+    if (m?.[1]) {
+      const mod = f
+        .slice(prefix.length)
+        .replace(/\.py$/, '')
+        .replace(/\//g, '.')
+        .replace(/\.__init__$/, '');
+      return `uvicorn ${mod}:${m[1]}`;
+    }
+  }
+  return undefined;
 }
 
 async function detectPort(ws: Workspace, dir: string): Promise<number | undefined> {
@@ -246,7 +270,13 @@ export async function detectHealthRoute(ws: Workspace, dir: string): Promise<str
   for (const f of files.filter((p) => /\.(?:[cm]?[jt]s|py)$/.test(p)).slice(0, 600)) {
     const text = await ws.read(f);
     const m = text && /['"`](\/(?:api\/)?(?:health|healthz|ready|readyz|status))['"`]/.exec(text);
-    if (m?.[1]) return m[1];
+    if (m?.[1]) {
+      // Express/Koa routers: router.get('/health') mounted with app.use('/api', router) is /api/health.
+      const mount = /\.use\(\s*['"`](\/[\w-]+)['"`]\s*,\s*\w+/.exec(text ?? '');
+      if (mount?.[1] && /Router\(/.test(text ?? '') && !m[1].startsWith(`${mount[1]}/`))
+        return `${mount[1]}${m[1]}`;
+      return m[1];
+    }
   }
   return undefined;
 }
