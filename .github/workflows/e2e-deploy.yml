@@ -13,6 +13,7 @@ on:
       [
         ".github/workflows/e2e-deploy.yml",
         "evals/apps/hello-node/**",
+        "evals/run-workflow.py",
         "packages/modules/**",
         "packages/ship/**",
       ]
@@ -146,6 +147,14 @@ jobs:
           IMAGE="$IMAGE_V3" PREVIOUS_IMAGE="$IMAGE_V2" bash -e /tmp/record.sh
           REC=$(ls .ace/deploys/*.json)
           jq -e '.app == env.APP and .rolledBack == true and (.planHash | length) == 64' "$REC"
+      # The strongest check: run every `run:` step of the generated ace-deploy.yml as written
+      # (build, push, secrets, remember image, deploy, health, rollback rule, deploy record).
+      - name: Run the generated ace-deploy.yml as written
+        run: |
+          python3 evals/run-workflow.py /tmp/app/.github/workflows/ace-deploy.yml /tmp/app \
+            --var ACE_ROLE_ARN="$ACE_ROLE_ARN" --var ACE_ECR_URL="$ACE_ECR_URL" --var ACE_STATE_BUCKET="$ACE_STATE_BUCKET"
+          curl -fsS "$URL/" | tee /dev/stderr | grep -q "Hello from an app deployed by ACE"
+          jq -e '.health == "success" and .rolledBack == false' /tmp/app/.ace/deploys/*.json
       - name: Response times
         run: |
           for i in 1 2 3; do curl -s -o /dev/null -w "request $i: %{time_total}s\n" "$URL/api/health"; done
@@ -156,7 +165,7 @@ jobs:
           if [ -d /tmp/app/infra/app/.terraform ]; then
             tofu -chdir=/tmp/app/infra/app destroy -input=false -auto-approve -var "image=${IMAGE_V2:-${IMAGE_V1:-none}}" || true
           fi
-          for tag in "${IMAGE_V1##*:}" "${IMAGE_V2##*:}" "${IMAGE_V3##*:}"; do
+          for tag in "${IMAGE_V1##*:}" "${IMAGE_V2##*:}" "${IMAGE_V3##*:}" "${GEN_IMAGE##*:}"; do
             [ -n "$tag" ] && aws ecr batch-delete-image --repository-name "ace-$APP" --image-ids imageTag="$tag" >/dev/null || true
           done
           sleep 10
