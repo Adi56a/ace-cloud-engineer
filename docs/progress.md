@@ -176,6 +176,8 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 **Alerts (2026-12-22): passed on real AWS.** Every app gets an SNS alert topic and 3 CloudWatch alarms: crashes/timeouts (Lambda `Errors`), 5+ server errors in 5 minutes (`Url5xxCount`) and throttling. They notify on alarm and on recovery. Email is optional through the repository variable `ACE_ALERT_EMAIL`, so it is never committed; AWS asks the user to confirm it once. A rollback also publishes a notice to the topic. Cost: free tier (10 alarms, 1,000 emails/month), then $0.10 per alarm-month; shown in the plan. The E2E test checks that all 3 alarms are wired to the topic and that teardown removes them.
 
+**Static websites (tested on real AWS, 2026-12-22).** `ace ship` now handles Vite sites (React or plain JS) with no server: a private S3 bucket readable only by CloudFront, HTTPS, single-page-app route fallback, every build kept under `releases/<commit>` for 90 days, and rollback by copying the previous build back. No Dockerfile. Cost: $0 while idle (CloudFront free tier: 1 TB and 10M requests a month). The E2E job runs the generated `ace-deploy.yml` as written: release 1 live (home page and a client route), release 2 at the same address with the deploy record naming the previous release, then the generated rollback commands restore release 1, then everything is destroyed. CI builds both Vite samples and validates the static module.
+
 **Still to test:** a deploy from a separate user repository (needs a second repo; the same file is now proven step by step).
 
 ## Development Notes
