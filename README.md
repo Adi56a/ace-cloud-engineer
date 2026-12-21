@@ -2,7 +2,7 @@
 
 **The production engineer for apps built with AI.** ACE checks that your app is safe to launch, fixes what it finds as pull requests, ships it to infrastructure you own, and keeps it running.
 
-> **Status:** Stage 0 (foundation). Nothing is released yet. See [docs/progress.md](docs/progress.md).
+> **Status:** Stage 1 (Launch Check) pre-release. Not published yet. See [docs/progress.md](docs/progress.md).
 
 ## Repository layout
 
@@ -10,13 +10,26 @@
 packages/
   schemas/   Shared Zod schemas (App Model, Finding)
   engine/    Core engine: detectors, rules, fixers, planner
-  cli/       `ace` command-line tool (MCP server and `ace ui` arrive in Stage 1)
+  cli/       `ace` command-line tool, MCP server and `ace ui` server
+  ui/        Visual interface (React + Tailwind)
 apps/        Desktop app (Stage 2) and control plane (Stage 4) will live here
 docs/        Strategy, product, architecture, roadmap, security, progress
   standard/  Production Readiness Standard (rule catalogue)
   research/  Validation kit: interview guide, repo corpus log
 evals/       Broken-app corpus and evaluation scenarios
 ```
+
+## What it does today
+
+```sh
+ace check [path]          # Production Readiness Score + findings (text, json, sarif, html)
+ace fix [path]            # preview automatic fixes; --apply, --branch or --pr to apply
+ace explain [rule-id]     # plain-language explanation of a rule
+ace ui [path]             # visual interface in your browser (local only)
+ace mcp                   # tools for Claude Code, Cursor and other MCP agents
+```
+
+Everything runs on your computer. No code is uploaded.
 
 ## Development
 
@@ -26,7 +39,7 @@ Requirements: Node.js 22+ and pnpm (via Corepack).
 corepack enable pnpm
 pnpm install
 pnpm check        # lint + typecheck + test + build
-node packages/cli/dist/index.js detect path/to/project
+node packages/cli/dist/index.js check evals/corpus/next-leaky
 ```
 
 ## Documentation

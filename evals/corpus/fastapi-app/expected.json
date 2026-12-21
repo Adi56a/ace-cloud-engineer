@@ -1,0 +1,7 @@
+{
+  "description": "FastAPI service with open CORS, --reload in production and no pinned Python.",
+  "mustInclude": ["ACE-SEC-007", "ACE-CFG-001", "ACE-CFG-003", "ACE-CFG-005", "ACE-REL-001"],
+  "mustNotInclude": ["ACE-SEC-001", "ACE-REL-005"],
+  "services": { "app": { "stack": "fastapi" } },
+  "autoFixRemoves": ["ACE-CFG-001", "ACE-CFG-005"]
+}

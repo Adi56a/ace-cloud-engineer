@@ -1,0 +1,3 @@
+# Paths ACE skips when scanning this repository.
+# Eval fixtures contain intentionally insecure code and fake secrets.
+evals/corpus/

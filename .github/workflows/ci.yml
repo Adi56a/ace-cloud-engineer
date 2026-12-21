@@ -39,3 +39,37 @@ jobs:
         run: pnpm build
       - name: CLI smoke test
         run: node packages/cli/dist/index.js --version
+
+  binaries:
+    name: Standalone binaries
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: oven-sh/setup-bun@v2
+      - name: Enable pnpm
+        run: corepack enable pnpm
+      - name: Install and build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Compile for all platforms
+        run: |
+          set -e
+          for target in bun-linux-x64 bun-linux-arm64 bun-darwin-x64 bun-darwin-arm64 bun-windows-x64; do
+            name="ace-${target#bun-}"
+            ext=""; [[ "$target" == *windows* ]] && ext=".exe"
+            mkdir -p "out/$name"
+            bun build --compile --minify --target="$target" packages/cli/dist/index.js --outfile "out/$name/ace$ext"
+            cp -r packages/ui/dist "out/$name/ace-ui"
+          done
+      - name: Smoke test (linux-x64)
+        run: ./out/ace-linux-x64/ace check evals/corpus/next-clean --fail-on low
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ace-binaries
+          path: out/
+          retention-days: 14

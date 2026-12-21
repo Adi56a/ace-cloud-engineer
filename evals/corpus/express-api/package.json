@@ -1,0 +1,7 @@
+{
+  "name": "express-api",
+  "private": true,
+  "scripts": { "start": "nodemon src/index.js" },
+  "dependencies": { "express": "4.19.0", "cors": "2.8.5", "pg": "8.0.0" },
+  "devDependencies": { "nodemon": "3.0.0" }
+}

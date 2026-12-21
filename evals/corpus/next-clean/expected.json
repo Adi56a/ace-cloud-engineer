@@ -1,0 +1,6 @@
+{
+  "description": "A production-ready Next.js app: no findings expected.",
+  "mustInclude": [],
+  "mustNotInclude": ["*"],
+  "minScore": 100
+}

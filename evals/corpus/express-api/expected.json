@@ -1,0 +1,8 @@
+{
+  "description": "Express API with a hardcoded database password, open CORS and nodemon in production.",
+  "mustInclude": ["ACE-SEC-001", "ACE-SEC-007", "ACE-CFG-001", "ACE-CFG-003", "ACE-REL-001"],
+  "mustNotInclude": ["ACE-SEC-009", "ACE-CFG-005", "ACE-REL-005", "ACE-SEC-003"],
+  "maxScore": 59,
+  "services": { "app": { "stack": "node", "port": 4000 } },
+  "autoFixRemoves": ["ACE-CFG-001", "ACE-CFG-003"]
+}

@@ -1,2 +1,10 @@
-export { detectService } from './detect.js';
-export const ENGINE_VERSION = '0.0.0';
+export { type CheckOptions, type CheckResult, runCheck } from './check.js';
+export { type DetectedApp, type DetectedService, detectApp } from './detect.js';
+export { applyFixes, type FixPlan, planFixes } from './fix.js';
+export { renderHtml } from './report/html.js';
+export { renderSarif } from './report/sarif.js';
+export { renderText, type TextOptions } from './report/text.js';
+export { type FilePatch, getRule, RULES, type Rule } from './rules/index.js';
+export { PILLARS, SEVERITIES, scoreFindings } from './score.js';
+export { ENGINE_VERSION } from './version.js';
+export { loadWorkspace, type Workspace } from './workspace.js';

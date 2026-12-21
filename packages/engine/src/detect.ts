@@ -1,75 +1,325 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import type { PackageManager, Service, Stack } from '@ace/schemas';
-import { Service as ServiceSchema } from '@ace/schemas';
+import { AppModel, type PackageManager, Service, type Stack } from '@ace/schemas';
+import { BUILTIN_ENV, findEnvUsages, isPublicEnvName, isSecretEnvName } from './env.js';
+import { dirOf, joinRel, type Workspace } from './workspace.js';
 
-/**
- * Stage 0 skeleton detector: identifies the stack of a single service directory
- * from its package.json. Stage 1 replaces this with full, AST-based detection
- * (monorepos, Python, env-var usage, ports) as specified in ARCHITECTURE.md §4.
- */
-export async function detectService(dir: string, relPath = '.'): Promise<Service | null> {
-  const pkg = await readJson(join(dir, 'package.json'));
+type Json = Record<string, unknown>;
+
+export interface DetectedService {
+  name: string;
+  service: Service;
+  /** Parsed package.json for Node services. */
+  pkg?: Json | undefined;
+}
+
+export interface DetectedApp {
+  model: AppModel;
+  services: DetectedService[];
+}
+
+const JS_FRAMEWORKS: Record<string, string> = {
+  next: 'Next.js',
+  react: 'React',
+  vue: 'Vue',
+  svelte: 'Svelte',
+  '@angular/core': 'Angular',
+  express: 'Express',
+  fastify: 'Fastify',
+  koa: 'Koa',
+  hono: 'Hono',
+  '@nestjs/core': 'NestJS',
+  vite: 'Vite',
+};
+
+const JS_DATABASES: Record<string, string> = {
+  pg: 'postgres',
+  postgres: 'postgres',
+  '@neondatabase/serverless': 'postgres',
+  '@supabase/supabase-js': 'supabase',
+  'drizzle-orm': 'sql-orm',
+  prisma: 'sql-orm',
+  '@prisma/client': 'sql-orm',
+  mongoose: 'mongodb',
+  mongodb: 'mongodb',
+  mysql2: 'mysql',
+  redis: 'redis',
+  ioredis: 'redis',
+  firebase: 'firebase',
+  'firebase-admin': 'firebase',
+};
+
+const COMMON_SERVICE_DIRS = ['frontend', 'backend', 'client', 'server', 'web', 'api', 'app'];
+
+/** Detect the services that make up an application. */
+export async function detectApp(ws: Workspace, name?: string): Promise<DetectedApp> {
+  const rootPkg = await readJson(ws, 'package.json');
+  const candidates = new Set<string>();
+
+  const workspaceGlobs = await workspacePatterns(ws, rootPkg);
+  const monorepo = workspaceGlobs.length > 0;
+
+  // Candidate service directories: anything holding a manifest that matches a workspace glob,
+  // a conventional service folder, or the root.
+  for (const file of ws.files) {
+    const base = file.slice(file.lastIndexOf('/') + 1);
+    if (base !== 'package.json' && base !== 'requirements.txt' && base !== 'pyproject.toml') {
+      continue;
+    }
+    const dir = dirOf(file);
+    if (dir === '.') {
+      candidates.add('.');
+      continue;
+    }
+    const depth = dir.split('/').length;
+    if (workspaceGlobs.some((g) => matchesGlob(dir, g))) candidates.add(dir);
+    else if (depth === 1 && COMMON_SERVICE_DIRS.includes(dir)) candidates.add(dir);
+    else if (depth === 2 && /^(apps|services)\//.test(dir)) candidates.add(dir);
+  }
+
+  const services: DetectedService[] = [];
+  for (const dir of [...candidates].sort()) {
+    const svc = (await detectNodeService(ws, dir)) ?? (await detectPythonService(ws, dir));
+    if (!svc) continue;
+    // A root package.json that only orchestrates a monorepo is not itself a service.
+    if (
+      dir === '.' &&
+      monorepo &&
+      svc.service.stack === 'node' &&
+      svc.service.frameworks.length === 0
+    ) {
+      continue;
+    }
+    services.push(svc);
+  }
+
+  // Name services uniquely.
+  const used = new Set<string>();
+  for (const s of services) {
+    let n = s.service.path === '.' ? 'app' : (s.service.path.split('/').pop() ?? 'app');
+    while (used.has(n)) n = `${n}-2`;
+    used.add(n);
+    s.name = n;
+  }
+
+  // Environment variables per service.
+  for (const s of services) {
+    const usages = await findEnvUsages(ws, filesOfService(ws, s.service.path, services));
+    const names = [...new Set(usages.map((u) => u.name))].filter((n) => !BUILTIN_ENV.has(n)).sort();
+    s.service.env = names.map((n) => ({
+      name: n,
+      secret: isSecretEnvName(n),
+      public: isPublicEnvName(n),
+      source: 'detected' as const,
+    }));
+  }
+
+  const model = AppModel.parse({
+    version: 1,
+    name: name ?? (typeof rootPkg?.name === 'string' ? rootPkg.name : 'app'),
+    monorepo,
+    services: Object.fromEntries(services.map((s) => [s.name, s.service])),
+  });
+  return {
+    model,
+    services: services.map((s) => ({ ...s, service: model.services[s.name] ?? s.service })),
+  };
+}
+
+/** Files that belong to a service, excluding nested services. */
+export function filesOfService(
+  ws: Workspace,
+  path: string,
+  services: readonly DetectedService[],
+): string[] {
+  const nested = services
+    .map((s) => s.service.path)
+    .filter((p) => p !== path && (path === '.' || p.startsWith(`${path}/`)));
+  return ws.filesUnder(path).filter((f) => !nested.some((n) => f.startsWith(`${n}/`)));
+}
+
+async function detectNodeService(ws: Workspace, dir: string): Promise<DetectedService | null> {
+  const pkg = await readJson(ws, joinRel(dir, 'package.json'));
   if (!pkg) return null;
-
   const deps = { ...asRecord(pkg.dependencies), ...asRecord(pkg.devDependencies) };
   const scripts = asRecord(pkg.scripts);
+  const frameworks = Object.entries(JS_FRAMEWORKS)
+    .filter(([d]) => d in deps)
+    .map(([, f]) => f);
+  const databases = [
+    ...new Set(
+      Object.entries(JS_DATABASES)
+        .filter(([d]) => d in deps)
+        .map(([, db]) => db),
+    ),
+  ];
+  const hasServerFw = ['express', 'fastify', 'koa', 'hono', '@nestjs/core'].some((d) => d in deps);
 
   let stack: Stack = 'node';
   let confidence = 0.5;
+  let port: number | undefined;
   if ('next' in deps) {
     stack = 'nextjs';
-    confidence = 0.9;
-  } else if ('vite' in deps && !('express' in deps || 'fastify' in deps)) {
+    confidence = 0.95;
+    port = 3000;
+  } else if ('vite' in deps && !hasServerFw) {
     stack = 'vite-static';
-    confidence = 0.7;
-  } else if ('express' in deps || 'fastify' in deps) {
     confidence = 0.8;
+  } else if (hasServerFw) {
+    confidence = 0.85;
+    port = await detectPort(ws, dir);
+  } else if (typeof scripts.start !== 'string' && typeof scripts.dev !== 'string') {
+    return null; // a library, not a deployable service
   }
 
-  const packageManager = await detectPackageManager(dir, pkg);
-
-  return ServiceSchema.parse({
-    path: relPath,
+  const pm = await detectPackageManager(ws, dir, pkg);
+  const service = Service.parse({
+    path: dir,
     stack,
-    packageManager,
-    build: typeof scripts.build === 'string' ? `${packageManager} run build` : undefined,
-    start: typeof scripts.start === 'string' ? `${packageManager} start` : undefined,
+    frameworks,
+    packageManager: pm,
+    build: typeof scripts.build === 'string' ? `${pm} run build` : undefined,
+    start: typeof scripts.start === 'string' ? `${pm} start` : undefined,
+    port,
+    health: await detectHealthRoute(ws, dir),
+    databases,
     confidence,
   });
+  return { name: '', service, pkg };
+}
+
+async function detectPythonService(ws: Workspace, dir: string): Promise<DetectedService | null> {
+  const req = (await ws.read(joinRel(dir, 'requirements.txt'))) ?? '';
+  const pyproject = (await ws.read(joinRel(dir, 'pyproject.toml'))) ?? '';
+  const all = `${req}\n${pyproject}`.toLowerCase();
+  if (!req && !pyproject) return null;
+  const isFastApi = /\bfastapi\b/.test(all);
+  const frameworks = [
+    ['fastapi', 'FastAPI'],
+    ['django', 'Django'],
+    ['flask', 'Flask'],
+  ]
+    .filter(([d]) => new RegExp(`\\b${d}\\b`).test(all))
+    .map(([, f]) => f as string);
+  const databases: string[] = [];
+  if (/psycopg|asyncpg|sqlalchemy|sqlmodel/.test(all)) databases.push('postgres');
+  if (/pymongo|motor/.test(all)) databases.push('mongodb');
+  if (/\bredis\b/.test(all)) databases.push('redis');
+  if (/supabase/.test(all)) databases.push('supabase');
+
+  let pm: PackageManager = 'pip';
+  if (ws.has(joinRel(dir, 'uv.lock'))) pm = 'uv';
+  else if (ws.has(joinRel(dir, 'poetry.lock')) || /\[tool\.poetry\]/.test(pyproject)) pm = 'poetry';
+
+  const service = Service.parse({
+    path: dir,
+    stack: isFastApi ? 'fastapi' : 'python',
+    frameworks,
+    packageManager: pm,
+    port: isFastApi ? 8000 : undefined,
+    health: await detectHealthRoute(ws, dir),
+    databases,
+    confidence: isFastApi ? 0.85 : 0.5,
+  });
+  return { name: '', service };
+}
+
+async function detectPort(ws: Workspace, dir: string): Promise<number | undefined> {
+  for (const f of ws
+    .filesUnder(dir)
+    .filter((p) => /\.[cm]?[jt]s$/.test(p))
+    .slice(0, 400)) {
+    const text = await ws.read(f);
+    const m = text && /(?:PORT\s*(?:\|\||\?\?)\s*|\.listen\(\s*)(\d{2,5})/.exec(text);
+    if (m?.[1]) return Number(m[1]);
+  }
+  return undefined;
+}
+
+export async function detectHealthRoute(ws: Workspace, dir: string): Promise<string | undefined> {
+  const files = ws.filesUnder(dir);
+  for (const f of files) {
+    const m = /(?:^|\/)app\/(?:api\/)?(health|healthz|status)\/route\.[jt]sx?$/.exec(f);
+    if (m) return f.includes('/api/') ? `/api/${m[1]}` : `/${m[1]}`;
+    if (/(?:^|\/)pages\/api\/(health|healthz)\.[jt]sx?$/.test(f)) return '/api/health';
+  }
+  for (const f of files.filter((p) => /\.(?:[cm]?[jt]s|py)$/.test(p)).slice(0, 600)) {
+    const text = await ws.read(f);
+    const m = text && /['"`](\/(?:api\/)?(?:health|healthz|ready|readyz|status))['"`]/.exec(text);
+    if (m?.[1]) return m[1];
+  }
+  return undefined;
+}
+
+async function workspacePatterns(ws: Workspace, rootPkg: Json | null): Promise<string[]> {
+  const out: string[] = [];
+  const w = rootPkg?.workspaces;
+  if (Array.isArray(w)) out.push(...w.filter((x): x is string => typeof x === 'string'));
+  else if (w && typeof w === 'object' && Array.isArray((w as Json).packages)) {
+    out.push(
+      ...((w as Json).packages as unknown[]).filter((x): x is string => typeof x === 'string'),
+    );
+  }
+  const pnpmWs = await ws.read('pnpm-workspace.yaml');
+  if (pnpmWs) {
+    let inPackages = false;
+    for (const line of pnpmWs.split(/\r?\n/)) {
+      if (/^packages\s*:/.test(line)) {
+        inPackages = true;
+        continue;
+      }
+      if (inPackages) {
+        const m = /^\s*-\s*['"]?([^'"#]+?)['"]?\s*$/.exec(line);
+        if (m?.[1]) out.push(m[1]);
+        else if (/^\S/.test(line)) inPackages = false;
+      }
+    }
+  }
+  return out.filter((p) => !p.startsWith('!')).map((p) => p.replace(/\/$/, ''));
+}
+
+function matchesGlob(dir: string, glob: string): boolean {
+  const re = new RegExp(
+    `^${glob
+      .split('/')
+      .map((seg) =>
+        seg === '**' ? '.*' : seg.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*'),
+      )
+      .join('/')}$`,
+  );
+  return re.test(dir);
 }
 
 async function detectPackageManager(
+  ws: Workspace,
   dir: string,
-  pkg: Record<string, unknown>,
+  pkg: Json,
 ): Promise<PackageManager> {
-  if (typeof pkg.packageManager === 'string') {
-    const name = pkg.packageManager.split('@')[0];
-    if (name === 'pnpm' || name === 'yarn' || name === 'bun' || name === 'npm') return name;
+  const fromField = (p: Json | null) => {
+    if (typeof p?.packageManager !== 'string') return null;
+    const n = p.packageManager.split('@')[0];
+    return n === 'pnpm' || n === 'yarn' || n === 'bun' || n === 'npm' ? n : null;
+  };
+  const own = fromField(pkg) ?? fromField(await readJson(ws, 'package.json'));
+  if (own) return own;
+  for (const d of dir === '.' ? ['.'] : [dir, '.']) {
+    if (ws.has(joinRel(d, 'pnpm-lock.yaml'))) return 'pnpm';
+    if (ws.has(joinRel(d, 'yarn.lock'))) return 'yarn';
+    if (ws.has(joinRel(d, 'bun.lock'))) return 'bun';
+    if (ws.has(joinRel(d, 'package-lock.json'))) return 'npm';
   }
-  if (await exists(join(dir, 'pnpm-lock.yaml'))) return 'pnpm';
-  if (await exists(join(dir, 'yarn.lock'))) return 'yarn';
-  if ((await exists(join(dir, 'bun.lock'))) || (await exists(join(dir, 'bun.lockb')))) return 'bun';
   return 'npm';
 }
 
-async function readJson(file: string): Promise<Record<string, unknown> | null> {
+export async function readJson(ws: Workspace, path: string): Promise<Json | null> {
+  const text = await ws.read(path);
+  if (!text) return null;
   try {
-    return asRecord(JSON.parse(await readFile(file, 'utf8')));
+    const v: unknown = JSON.parse(text);
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null;
   } catch {
     return null;
   }
 }
 
-async function exists(file: string): Promise<boolean> {
-  try {
-    await readFile(file);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function asRecord(v: unknown): Record<string, unknown> {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+export function asRecord(v: unknown): Json {
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {};
 }

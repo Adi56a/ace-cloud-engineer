@@ -54,17 +54,17 @@
 
 ## 4. Stage 1 — Launch Check (Weeks 3–9)
 
-**Build:**
+**Build (status as of 2026-12-21):**
 
-- `packages/schemas`: App Model, Finding (Zod).
-- `packages/engine`: workspace loader, detectors (Next.js, Node, Vite static; monorepo workspaces), Rules Engine, secret scanner incl. client-bundle check, OSV dependency audit, score, report generation, RPC method registry.
-- `packages/cli`: terminal/JSON/SARIF/HTML output; single binaries for all OSes plus `npx ace`.
-- `packages/ui` + **`ace ui`**: local visual interface (score gauge, pillar cards, findings, diff preview, Fix buttons) served on `127.0.0.1` with a one-time token. This is the first version of the desktop UI.
-- 25–40 rules across five pillars, each with tests and corpus evals.
-- Deterministic fixers for the top 10 rules → branch + PR via `gh`/GitHub App.
-- `ace mcp` with read tools + `ace_fix` (approval in CLI).
-- AI explanations via MCP-host mode and BYOK (Anthropic / OpenAI-compatible / Ollama).
-- Public docs site, README badge, shareable HTML report.
+- ✅ `packages/schemas`: App Model, Service, Finding, CheckReport (Zod).
+- ✅ `packages/engine`: workspace loader (.gitignore + `.aceignore`, no symlinks, size caps), detectors (Next.js, Node/Express/Fastify, Vite static, FastAPI/Python; pnpm/npm/yarn workspaces and `frontend/`/`backend/`/`apps/*` layouts), env-var usage detection, rules engine, score, text/JSON/SARIF/HTML reports.
+- ✅ **11 rules** implemented (5 security, 4 configuration, 2 reliability), with 5 of them auto-fixable.
+- ✅ `packages/cli`: `ace check | fix | explain | detect | ui | mcp`; `--fail-on` for CI; `ace fix --apply | --branch | --pr` (PR via `gh`).
+- ✅ `packages/ui` + **`ace ui`**: score gauge, pillar cards, findings with plain-language explanations, diff preview, one-click apply. Local only, with a one-time token and Host/Origin checks.
+- ✅ `ace mcp`: tools `ace_check`, `ace_explain`, `ace_detect`, `ace_fix_preview` (no write tool by design).
+- ✅ Standalone binaries via Bun for 5 platforms, built in CI (`binaries` job).
+- ✅ Eval corpus: 5 fixture apps with expected findings, plus auto-fix verification; 19 tests.
+- ⏳ Remaining: grow to 25+ rules (corpus-driven), OSV dependency audit (`--online`), client-bundle secret scan, AST-based analysis (tree-sitter) instead of lexical heuristics, AI explanations via BYOK, npm publish, docs site, README badge.
 
 **Launch:** open-source on GitHub; post on developer communities; publish the MCP server to registries; write "production checklist for AI-built Next.js apps".
 

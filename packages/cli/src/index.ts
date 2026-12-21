@@ -1,45 +1,110 @@
 #!/usr/bin/env node
-import { resolve } from 'node:path';
-import { detectService, ENGINE_VERSION } from '@ace/engine';
+import { parseArgs } from 'node:util';
+import { ENGINE_VERSION } from '@ace/engine';
+import { cmdCheck, cmdDetect, cmdExplain, cmdFix } from './commands.js';
 
-const HELP = `ace — AI Cloud Engineer (pre-release ${ENGINE_VERSION})
+const HELP = `ace ${ENGINE_VERSION}: AI Cloud Engineer, the production engineer for apps built with AI
 
 Usage:
-  ace detect [path]   Show what ACE detects about a project (Stage 0 preview)
-  ace --version       Print the version
-  ace --help          Show this help
+  ace check [path]          Production Readiness check (score + findings)
+      --format <f>          text (default) | json | sarif | html
+      --output <file>       Write the report to a file
+      --fail-on <severity>  Exit 1 if a finding at or above this severity exists (for CI)
+      --rule <id>           Only run this rule (repeatable)
+      --verbose             Explain why each issue matters
+  ace fix [path]            Preview automatic fixes as a diff (writes nothing)
+      --apply               Write the fixes to disk
+      --branch <name>       Apply on a new git branch and commit
+      --pr                  Apply on a new branch, push, and open a pull request (needs gh)
+      --id <id>             Only fix this finding or rule ID (repeatable)
+  ace explain [rule-id]     Explain a rule in plain language (no id: list all rules)
+  ace detect [path]         Show the detected services (stack, commands, env vars)
+  ace ui [path]             Open the visual interface in your browser (local only)
+      --port <n>            Port to use (default: random)
+      --no-open             Don't open a browser automatically
+  ace mcp                   Run as an MCP server for Claude Code, Cursor and other AI agents
 
-Coming in Stage 1: ace check, ace fix, ace ui, ace mcp
+Everything runs on your computer. No code is uploaded.
 `;
 
 async function main(argv: string[]): Promise<number> {
-  const [command, arg] = argv;
-  if (!command || command === '--help' || command === '-h') {
-    process.stdout.write(HELP);
-    return 0;
-  }
-  if (command === '--version' || command === '-v') {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    strict: true,
+    options: {
+      help: { type: 'boolean', short: 'h' },
+      version: { type: 'boolean', short: 'v' },
+      format: { type: 'string', short: 'f', default: 'text' },
+      output: { type: 'string', short: 'o' },
+      'fail-on': { type: 'string' },
+      rule: { type: 'string', multiple: true },
+      verbose: { type: 'boolean' },
+      apply: { type: 'boolean' },
+      branch: { type: 'string' },
+      pr: { type: 'boolean' },
+      id: { type: 'string', multiple: true },
+      port: { type: 'string' },
+      'no-open': { type: 'boolean' },
+    },
+  });
+  const [command, arg] = positionals;
+  if (values.version) {
     process.stdout.write(`${ENGINE_VERSION}\n`);
     return 0;
   }
-  if (command === 'detect') {
-    const dir = resolve(arg ?? '.');
-    const service = await detectService(dir);
-    if (!service) {
-      process.stderr.write(`No supported project found in ${dir}\n`);
-      return 1;
-    }
-    process.stdout.write(`${JSON.stringify(service, null, 2)}\n`);
+  if (values.help || !command || command === 'help') {
+    process.stdout.write(HELP);
     return 0;
   }
-  process.stderr.write(`Unknown command: ${command}\n\n${HELP}`);
-  return 1;
+  const path = arg ?? '.';
+  switch (command) {
+    case 'check':
+      return cmdCheck(path, {
+        format: values.format ?? 'text',
+        output: values.output,
+        failOn: values['fail-on'],
+        rules: values.rule,
+        verbose: values.verbose,
+      });
+    case 'fix':
+      return cmdFix(path, {
+        apply: values.apply,
+        branch: values.branch,
+        pr: values.pr,
+        ids: values.id,
+      });
+    case 'explain':
+      return cmdExplain(arg);
+    case 'detect':
+      return cmdDetect(path);
+    case 'ui': {
+      const { startUiServer } = await import('./ui-server.js');
+      const port = values.port ? Number(values.port) : undefined;
+      if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) {
+        process.stderr.write('--port must be a number between 1 and 65535\n');
+        return 2;
+      }
+      await startUiServer(path, { port, open: !values['no-open'] });
+      return -1; // keep running
+    }
+    case 'mcp': {
+      const { startMcpServer } = await import('./mcp.js');
+      await startMcpServer();
+      return -1; // keep running
+    }
+    default:
+      process.stderr.write(`Unknown command: ${command}\n\n${HELP}`);
+      return 2;
+  }
 }
 
 main(process.argv.slice(2)).then(
-  (code) => process.exit(code),
-  (err: unknown) => {
-    process.stderr.write(`ace: ${err instanceof Error ? err.message : String(err)}\n`);
-    process.exit(1);
+  (code) => {
+    if (code >= 0) process.exitCode = code;
+  },
+  (e: unknown) => {
+    process.stderr.write(`ace: ${e instanceof Error ? e.message : String(e)}\n`);
+    process.exitCode = 1;
   },
 );

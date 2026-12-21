@@ -33,3 +33,6 @@ Thumbs.db
 
 # ACE local state
 .ace/cache/
+
+# Eval fixtures intentionally contain fake .env files
+!evals/corpus/**/.env*

@@ -21,6 +21,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ace/schemas": "workspace:*"
+    "@ace/schemas": "workspace:*",
+    "diff": "^9.0.0",
+    "ignore": "^7.0.18"
   }
 }

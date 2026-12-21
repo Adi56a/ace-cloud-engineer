@@ -1,0 +1,81 @@
+import { resolve } from 'node:path';
+import { type CheckReport, Finding } from '@ace/schemas';
+import { type DetectedApp, detectApp, filesOfService } from './detect.js';
+import { type RawFinding, RULES, type Rule, type RuleContext } from './rules/index.js';
+import { pillarScores, scoreFindings, severityCounts, severityRank } from './score.js';
+import { ENGINE_VERSION } from './version.js';
+import { loadWorkspace } from './workspace.js';
+
+export interface CheckOptions {
+  /** Only run these rule IDs. */
+  rules?: readonly string[] | undefined;
+}
+
+export interface CheckResult {
+  report: CheckReport;
+  app: DetectedApp;
+  /** Internal: raw findings by finding id, used by the fixer. */
+  raw: Map<string, { rule: Rule; finding: RawFinding }>;
+  ctx: RuleContext;
+}
+
+export async function runCheck(path: string, opts: CheckOptions = {}): Promise<CheckResult> {
+  const started = Date.now();
+  const root = resolve(path);
+  const ws = await loadWorkspace(root);
+  const app = await detectApp(ws);
+  const ctx: RuleContext = {
+    ws,
+    app,
+    filesOf: (svc) => filesOfService(ws, svc.service.path, app.services),
+  };
+
+  const selected = opts.rules?.length
+    ? RULES.filter((r) => opts.rules?.some((id) => id.toUpperCase() === r.id))
+    : RULES;
+
+  const findings: Finding[] = [];
+  const raw = new Map<string, { rule: Rule; finding: RawFinding }>();
+  for (const rule of selected) {
+    for (const f of await rule.check(ctx)) {
+      const id = [rule.id, f.file ?? f.service ?? '', f.line ?? ''].join(':');
+      if (raw.has(id)) continue;
+      raw.set(id, { rule, finding: f });
+      findings.push(
+        Finding.parse({
+          id,
+          ruleId: rule.id,
+          pillar: rule.pillar,
+          severity: rule.severity,
+          title: rule.title,
+          service: f.service,
+          file: f.file,
+          line: f.line,
+          message: f.message,
+          evidence: f.evidence,
+          fixAvailable: rule.fix === 'auto' && Boolean(rule.applyFix) && f.fixable !== false,
+        }),
+      );
+    }
+  }
+  findings.sort(
+    (a, b) =>
+      severityRank(a.severity) - severityRank(b.severity) ||
+      a.ruleId.localeCompare(b.ruleId) ||
+      (a.file ?? '').localeCompare(b.file ?? ''),
+  );
+
+  const report: CheckReport = {
+    version: 1,
+    tool: { name: 'ace', version: ENGINE_VERSION },
+    root,
+    scannedAt: new Date().toISOString(),
+    durationMs: Date.now() - started,
+    filesScanned: ws.files.length,
+    score: scoreFindings(findings),
+    pillars: pillarScores(findings),
+    counts: severityCounts(findings),
+    findings,
+  };
+  return { report, app, raw, ctx };
+}

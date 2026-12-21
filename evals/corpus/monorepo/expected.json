@@ -1,0 +1,8 @@
+{
+  "description": "pnpm monorepo with a Next.js web app, a Fastify API and a shared library.",
+  "mustInclude": [],
+  "mustNotInclude": ["*"],
+  "minScore": 100,
+  "services": { "web": { "stack": "nextjs", "path": "apps/web" }, "api": { "stack": "node", "path": "apps/api", "health": "/healthz" } },
+  "serviceCount": 2
+}

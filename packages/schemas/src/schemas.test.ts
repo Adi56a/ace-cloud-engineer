@@ -21,12 +21,13 @@ describe('Finding', () => {
 });
 
 describe('AppModel', () => {
-  it('accepts a minimal model', () => {
+  it('accepts a minimal model and fills defaults', () => {
     const m = AppModel.parse({
       version: 1,
       name: 'demo',
       services: { web: { path: '.', stack: 'nextjs', confidence: 0.9 } },
     });
     expect(m.services.web?.env).toEqual([]);
+    expect(m.monorepo).toBe(false);
   });
 });

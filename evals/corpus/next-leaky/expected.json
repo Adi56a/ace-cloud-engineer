@@ -1,0 +1,7 @@
+{
+  "description": "Typical AI-generated Next.js app with leaked keys and dev-mode start.",
+  "mustInclude": ["ACE-SEC-001", "ACE-SEC-002", "ACE-SEC-003", "ACE-SEC-009", "ACE-CFG-001", "ACE-CFG-002", "ACE-CFG-003", "ACE-CFG-005", "ACE-REL-001", "ACE-REL-005"],
+  "mustNotInclude": ["ACE-SEC-007"],
+  "maxScore": 59,
+  "autoFixRemoves": ["ACE-SEC-009", "ACE-CFG-001", "ACE-CFG-003", "ACE-CFG-005", "ACE-REL-001"]
+}
