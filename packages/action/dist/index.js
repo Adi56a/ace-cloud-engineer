@@ -20627,6 +20627,7 @@ function date4(params) {
 // ../schemas/dist/action.js
 var ActionType = external_exports.enum([
   "fix.apply",
+  "ship.bundle",
   "deploy.create",
   "deploy.rollback",
   "service.scale",

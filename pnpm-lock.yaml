@@ -231,6 +231,9 @@ importers:
       '@ace/schemas':
         specifier: workspace:*
         version: link:../schemas
+      '@ace/ship':
+        specifier: workspace:*
+        version: link:../ship
       '@ace/ui':
         specifier: workspace:*
         version: link:../ui
@@ -261,6 +264,18 @@ importers:
       zod:
         specifier: ^4.1.0
         version: 4.6.7
+
+  packages/ship:
+    dependencies:
+      '@ace/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@ace/safety':
+        specifier: workspace:*
+        version: link:../safety
+      '@ace/schemas':
+        specifier: workspace:*
+        version: link:../schemas
 
   packages/ui:
     dependencies:

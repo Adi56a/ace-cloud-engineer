@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import { ENGINE_VERSION } from '@ace/engine';
 import { cmdCheck, cmdDetect, cmdExplain, cmdFix } from './commands.js';
 import { cmdAudit, cmdRequests } from './safety.js';
+import { cmdShip } from './ship.js';
 
 const HELP = `ace ${ENGINE_VERSION}: AI Cloud Engineer, the production engineer for apps built with AI
 
@@ -24,6 +25,13 @@ Usage:
       --port <n>            Port to use (default: random)
       --no-open             Don't open a browser automatically
   ace serve --desktop       Engine server for ACE Desktop (started by the desktop app)
+  ace ship [path]           Plan an AWS deployment and show what it costs (creates nothing)
+      --write               Add Dockerfile, infra/ (OpenTofu) and the deploy workflow to the repo
+      --repo <owner/name>   GitHub repository (default: the origin remote)
+      --region <r>          AWS region (default us-east-1)
+      --name <app>          App name used for AWS resources
+      --max-instances <n>   Upper bound on running instances (caps the bill, default 2)
+      --json                Print the plan as JSON
   ace requests [list]       Action requests waiting for your approval
   ace requests create <type> --target <name> [--env preview|production] [--param k=v]
   ace requests approve <id> [--confirm <target>]   Sign with your local approval key
@@ -62,6 +70,12 @@ async function main(argv: string[]): Promise<number> {
       confirm: { type: 'string' },
       agent: { type: 'boolean' },
       verify: { type: 'boolean' },
+      write: { type: 'boolean' },
+      repo: { type: 'string' },
+      region: { type: 'string' },
+      name: { type: 'string' },
+      json: { type: 'boolean' },
+      'max-instances': { type: 'string' },
     },
   });
   const [command, arg] = positionals;
@@ -110,6 +124,15 @@ async function main(argv: string[]): Promise<number> {
       });
       return -1; // keep running
     }
+    case 'ship':
+      return cmdShip(path, {
+        write: values.write,
+        repo: values.repo,
+        region: values.region,
+        name: values.name,
+        json: values.json,
+        maxInstances: values['max-instances'] ? Number(values['max-instances']) : undefined,
+      });
     case 'requests':
       return cmdRequests(arg, positionals[2], values);
     case 'audit':

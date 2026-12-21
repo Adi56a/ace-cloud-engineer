@@ -101,3 +101,28 @@ jobs:
         with:
           sarif_file: ${{ steps.ace.outputs.sarif-file }}
           category: ace
+
+  infra:
+    name: Validate OpenTofu modules (no AWS access)
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: opentofu/setup-opentofu@v1
+      - name: Enable pnpm
+        run: corepack enable pnpm
+      - name: Build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Validate modules and generated infra
+        run: |
+          tofu fmt -check -recursive packages/modules
+          cp -r evals/corpus/next-clean /tmp/shipcheck
+          ACE_HOME=/tmp/acehome node packages/cli/dist/index.js ship /tmp/shipcheck --write --repo example/app
+          for d in packages/modules/aws-bootstrap packages/modules/aws-starter /tmp/shipcheck/infra/bootstrap /tmp/shipcheck/infra/app; do
+            echo "== $d"; tofu -chdir="$d" init -backend=false -input=false >/dev/null && tofu -chdir="$d" validate
+          done

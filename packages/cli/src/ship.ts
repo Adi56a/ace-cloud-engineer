@@ -1,0 +1,120 @@
+import { existsSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { detectApp, loadWorkspace } from '@ace/engine';
+import { sha256 } from '@ace/safety';
+import { bundleShip, planShip, type ShipPlan } from '@ace/ship';
+import { originRepository } from './git.js';
+import { runApproved } from './safety.js';
+
+export interface ShipFlags {
+  write?: boolean | undefined;
+  repo?: string | undefined;
+  region?: string | undefined;
+  name?: string | undefined;
+  json?: boolean | undefined;
+  maxInstances?: number | undefined;
+}
+
+const out = (s = '') => process.stdout.write(`${s}\n`);
+const usd = (n: number) => `$${n.toFixed(2)}`;
+
+export function renderPlan(plan: ShipPlan): string {
+  const L: string[] = [];
+  L.push(`ACE Ship plan: ${plan.appName} → AWS ${plan.region} (${plan.tier} tier)`);
+  L.push(
+    `Service: ${plan.service.name} (${plan.service.stack}) port ${plan.service.port}, health ${plan.service.health}`,
+  );
+  L.push('');
+  L.push('What will be created in YOUR AWS account:');
+  for (const r of plan.resources) {
+    const cost =
+      r.monthlyUsd.min === r.monthlyUsd.max
+        ? usd(r.monthlyUsd.min)
+        : `${usd(r.monthlyUsd.min)}–${usd(r.monthlyUsd.max)}`;
+    L.push(
+      `  ${r.keepsRunning ? 'RUNS 24/7' : 'storage  '}  ${r.aws.padEnd(16)} ${cost.padStart(14)}/mo  ${r.name}`,
+    );
+    if (r.note) L.push(`               ${r.note}`);
+  }
+  L.push(
+    `  Estimated total: ${usd(plan.monthly.min)}–${usd(plan.monthly.max)} per month (estimate; your AWS bill is the source of truth)`,
+  );
+  L.push('  Stop all running costs any time: tofu -chdir=infra/app destroy');
+  for (const w of plan.warnings) L.push(`  ! ${w}`);
+  for (const b of plan.blockers) L.push(`  x ${b}`);
+  if (plan.secrets.length) {
+    L.push('');
+    L.push(
+      `Secrets to create yourself in AWS Secrets Manager (ACE never sees the values): ${plan.secrets.join(', ')}`,
+    );
+  }
+  L.push(`\nPlan hash: ${plan.planHash}`);
+  return L.join('\n');
+}
+
+/** `ace ship [path]`: plan + cost table; `--write` adds Dockerfile, infra/ and the deploy workflow to the repo. */
+export async function cmdShip(path: string, flags: ShipFlags): Promise<number> {
+  const root = resolve(path);
+  const app = await detectApp(await loadWorkspace(root));
+  const plan = planShip(app, {
+    appName: flags.name,
+    region: flags.region,
+    maxInstances: flags.maxInstances,
+  });
+  if (flags.json) {
+    out(JSON.stringify(plan, null, 2));
+    return plan.blockers.length ? 1 : 0;
+  }
+  out(renderPlan(plan));
+  if (plan.blockers.length) return 1;
+  if (!flags.write) {
+    out('\nNothing was written and nothing was created in AWS.');
+    out(
+      'Next: ace ship --write   (adds Dockerfile, infra/ and .github/workflows/ace-deploy.yml to this repo)',
+    );
+    return 0;
+  }
+
+  const repo = flags.repo ?? (await originRepository(root));
+  if (!repo) {
+    process.stderr.write('Could not find the GitHub repository. Pass --repo owner/name.\n');
+    return 2;
+  }
+  const svc = app.services.find((s) => s.name === plan.service.name);
+  const patches = bundleShip(plan, {
+    githubRepository: repo,
+    packageManager: svc?.service.packageManager,
+  });
+  const fresh = patches.filter((p) => !existsSync(join(root, p.path)));
+  const kept = patches.filter((p) => !fresh.includes(p));
+  const written = await runApproved(
+    {
+      type: 'ship.bundle',
+      environment: 'local',
+      target: root,
+      params: { files: Math.max(1, fresh.length) },
+      planHash: sha256(fresh.map((p) => `${p.path}\n${p.after}`).join('\n')),
+      reason: `ace ship --write (plan ${plan.planHash.slice(0, 12)})`,
+    },
+    async () => {
+      for (const p of fresh) {
+        const file = resolve(root, p.path);
+        if (!file.startsWith(root)) throw new Error(`Unsafe path ${p.path}`);
+        await mkdir(dirname(file), { recursive: true });
+        await writeFile(file, p.after, { encoding: 'utf8', flag: 'wx' });
+      }
+      return fresh.map((p) => p.path);
+    },
+  );
+  out(`\nWrote: ${written.join(', ') || 'nothing new'}`);
+  if (kept.length) out(`Kept your existing: ${kept.map((p) => p.path).join(', ')}`);
+  out(`
+Still nothing exists in AWS. To go live (you run these, with your own AWS login):
+  1. cd infra/bootstrap && tofu init && tofu apply      (IAM role, registry, state bucket: storage only, ~$0)
+  2. In GitHub > Settings > Secrets and variables > Actions > Variables, add the 3 outputs:
+     ACE_ROLE_ARN, ACE_STATE_BUCKET, ACE_ECR_URL
+  3. Commit and push to main. The workflow builds, deploys, checks health and rolls back on failure.
+     From then on App Runner bills about ${usd(plan.monthly.min)}/month until you run: tofu -chdir=infra/app destroy`);
+  return 0;
+}

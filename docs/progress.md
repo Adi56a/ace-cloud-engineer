@@ -31,6 +31,8 @@ packages/engine            workspace loader, detectors, 11 rules, score, fixer, 
 packages/cli               `ace` CLI: check, fix, explain, detect, ui, serve, mcp; local project store
 packages/ui                React + Tailwind interface shared by `ace ui` and the desktop app
 packages/safety            Stage 3 safety layer: action requests, risk policy, signed approvals, nonces, audit log
+packages/ship              Stage 3 Ship: AWS deployment planner, cost table, bundler
+packages/modules           OpenTofu modules: aws-bootstrap, aws-starter
 packages/action            ACE Guard GitHub Action (bundled to dist/index.js, committed)
 apps/desktop               ACE Desktop: Tauri 2 shell (Rust), sidecar build script, icons
 .github/workflows/desktop.yml  installers for Windows, macOS (arm64 + x64), Linux
@@ -125,24 +127,32 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 ## Stage 3 — Ship to AWS: Status
 
-**Current stage: Stage 3, part 1 (safety foundation) done. Deployment (part 2) not started.**
+**Current stage: Stage 3. Part 1 (safety) done. Part 2 (deployment) code written; not yet tested against real AWS.**
 
-| Item                                                                                                                               | Status                                                                           |
-| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `ActionRequest` + `Approval` schemas; allow-list of 6 action types with bounded parameters                                         | ✅                                                                               |
-| Policy engine: risk 1–4 per action type × environment; level 4 needs the target name typed; AI agents can never request level 4    | ✅ tested                                                                        |
-| Per-user Ed25519 approval key; signatures over canonical JSON                                                                      | ✅ (file in the ACE data folder — moves to the OS keychain with the desktop app) |
-| Executor check `verifyAndConsume`: trusted key, signature, expiry, plan hash, policy re-check, single-use nonce                    | ✅ tested (tampering, foreign key, changed plan, replay, expiry)                 |
-| Hash-chained, append-only audit log with secret redaction (`ace audit --verify` detects edits and deletions)                       | ✅ tested                                                                        |
-| CLI: `ace requests list/create/show/approve/reject`, `ace audit [--verify]`                                                        | ✅ tested end to end                                                             |
-| `ace fix --apply` and the app's "Apply" now go through request → approval → verify → audit                                         | ✅                                                                               |
-| Merge-as-approval for CI deploys (plan hash committed in the PR), `.ace/deploys/` records, SNS alerts                              | ⏳ part 2                                                                        |
-| `packages/modules` (aws-bootstrap, aws-starter, ace-runner), planner + cost estimate, bundler, `ace ship`, health check + rollback | ⏳ part 2                                                                        |
-| Approvals screen in the desktop app                                                                                                | ⏳                                                                               |
+| Item                                                                                                                                                                                         | Status                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `ActionRequest` + `Approval` schemas; allow-list of 6 action types with bounded parameters                                                                                                   | ✅                                                                               |
+| Policy engine: risk 1–4 per action type × environment; level 4 needs the target name typed; AI agents can never request level 4                                                              | ✅ tested                                                                        |
+| Per-user Ed25519 approval key; signatures over canonical JSON                                                                                                                                | ✅ (file in the ACE data folder — moves to the OS keychain with the desktop app) |
+| Executor check `verifyAndConsume`: trusted key, signature, expiry, plan hash, policy re-check, single-use nonce                                                                              | ✅ tested (tampering, foreign key, changed plan, replay, expiry)                 |
+| Hash-chained, append-only audit log with secret redaction (`ace audit --verify` detects edits and deletions)                                                                                 | ✅ tested                                                                        |
+| CLI: `ace requests list/create/show/approve/reject`, `ace audit [--verify]`                                                                                                                  | ✅ tested end to end                                                             |
+| `ace fix --apply` and the app's "Apply" now go through request → approval → verify → audit                                                                                                   | ✅                                                                               |
+| Merge-as-approval for CI deploys (plan hash committed in the PR), `.ace/deploys/` records, SNS alerts                                                                                        | ⏳ part 2                                                                        |
+| `aws-bootstrap` module: GitHub OIDC, deploy role limited by a permission boundary (no IAM users/keys, no billing/org), private versioned S3 state bucket, ECR (immutable tags, keep last 10) | ✅ written, ⏳ real AWS                                                          |
+| `aws-starter` module: App Runner (0.5 vCPU / 1 GB, 1–N instances, max capped), secrets from Secrets Manager by reference, health check                                                       | ✅ written, ⏳ real AWS                                                          |
+| Planner: service, port, health route, secrets; **cost table with "runs 24/7" flags**; plan hash                                                                                              | ✅ tested                                                                        |
+| Bundler: Dockerfile, .dockerignore, `ace.yaml` (resources + teardown), `infra/`, `ace-deploy.yml` (OIDC, build/push, apply, health check, automatic rollback)                                | ✅ tested                                                                        |
+| `ace ship` (plan only) and `ace ship --write` (approval + audit path; never overwrites files); CI runs `tofu validate`                                                                       | ✅                                                                               |
+| `ace-runner` probe, SNS alerts, `.ace/deploys/` records, static sites, RDS option                                                                                                            | ⏳                                                                               |
+| First real deploy in the founder's AWS account + teardown                                                                                                                                    | ⏳                                                                               |
+| Approvals screen in the desktop app                                                                                                                                                          | ⏳                                                                               |
 
 **Known limitations:** on Windows the key file's `600` mode is not enforced by NTFS (it sits in the per-user AppData folder). The audit log detects tampering but cannot prevent someone with file access from deleting the whole file; copies in `.ace/deploys/` and CI logs (part 2) cover that.
 
-**Next (Stage 3, part 2):** needs an AWS account to test against (Free Tier). Start with `aws-bootstrap` (OIDC role + permission boundary) written in OpenTofu, then the planner.
+**AWS cost rule (founder decision):** before anything is created in AWS, list every resource, whether it runs 24/7, its monthly cost and how to delete it. `ace ship` prints exactly this table. Starter tier: ~$5.50/month while the app exists (App Runner idle memory); the rest is storage costing cents. `tofu -chdir=infra/app destroy` stops all running costs.
+
+**Next:** first real deploy of a sample app to the founder's AWS account, then teardown and a report of what remains.
 
 ## Development Notes
 

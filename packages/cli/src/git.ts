@@ -70,3 +70,14 @@ export async function openPullRequest(
   if (!pr.ok) throw new Error(`gh pr create failed: ${pr.out}`);
   return pr.out.split('\n').pop() ?? '';
 }
+
+/** owner/repo of the `origin` remote on GitHub, if any. */
+export async function originRepository(cwd: string): Promise<string | undefined> {
+  const { execFile } = await import('node:child_process');
+  const url = await new Promise<string>((ok) =>
+    execFile('git', ['remote', 'get-url', 'origin'], { cwd }, (e, stdout) =>
+      ok(e ? '' : stdout.trim()),
+    ),
+  );
+  return /github\.com[:/]([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?$/.exec(url)?.[1];
+}

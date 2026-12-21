@@ -1,0 +1,29 @@
+{
+  "name": "@ace/ship",
+  "version": "0.0.0",
+  "description": "AI Cloud Engineer Ship: deployment planner, cost estimate and bundler for AWS",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "embed": "node scripts/embed-modules.mjs",
+    "build": "node scripts/embed-modules.mjs && tsc -p tsconfig.json",
+    "typecheck": "node scripts/embed-modules.mjs && tsc -p tsconfig.json --noEmit",
+    "test": "node scripts/embed-modules.mjs && vitest run"
+  },
+  "dependencies": {
+    "@ace/engine": "workspace:*",
+    "@ace/safety": "workspace:*",
+    "@ace/schemas": "workspace:*"
+  }
+}

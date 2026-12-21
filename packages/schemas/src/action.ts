@@ -3,6 +3,7 @@ import { z } from 'zod';
 /** Allow-list of actions an executor will ever run (docs/SECURITY.md §1.1 rule 4). */
 export const ActionType = z.enum([
   'fix.apply',
+  'ship.bundle',
   'deploy.create',
   'deploy.rollback',
   'service.scale',

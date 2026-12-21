@@ -24,6 +24,7 @@ export const ACTIONS: Record<ActionType, ActionSpec> = {
     risk: { local: 2, preview: 2, production: 2 },
     params: { findings: isInt(1, 500) },
   },
+  'ship.bundle': { risk: { local: 2, preview: 2, production: 2 }, params: { files: isInt(1, 50) } },
   'deploy.create': {
     risk: { local: 2, preview: 2, production: 3 },
     params: { image: isRef, commit: isRef },
