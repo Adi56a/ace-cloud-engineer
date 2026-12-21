@@ -5,7 +5,7 @@ import { PRICES, round2 } from './pricing.js';
 export interface PlannedResource {
   name: string;
   aws: string;
-  module: 'aws-bootstrap' | 'aws-starter';
+  module: 'aws-bootstrap' | 'aws-starter' | 'aws-static';
   purpose: string;
   /** True when it bills continuously while it exists (compute), not just for stored bytes. */
   keepsRunning: boolean;
@@ -26,6 +26,8 @@ export interface ShipPlan {
     health: string;
     healthDetected: boolean;
     memory: number;
+    /** Folder the build writes the static site to (static sites only). */
+    staticDir?: string | undefined;
     /** Python ASGI app for uvicorn, e.g. "app.main:app" (FastAPI only). */
     asgiApp?: string | undefined;
   };
@@ -44,7 +46,7 @@ export interface PlanOptions {
   region?: string | undefined;
 }
 
-const SUPPORTED = new Set(['nextjs', 'node', 'fastapi', 'python']);
+const SUPPORTED = new Set(['nextjs', 'node', 'fastapi', 'python', 'vite-static']);
 const DEFAULT_PORT: Record<string, number> = {
   nextjs: 3000,
   node: 3000,
@@ -73,7 +75,7 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
   const svc = pickService(app);
   if (!svc)
     blockers.push(
-      'No deployable server found (supported: Next.js, Node, FastAPI/Python). Static-only sites come later.',
+      'Nothing deployable found (supported: Next.js, Node, FastAPI/Python servers and Vite static sites).',
     );
   const others = app.services.filter((s) => s !== svc);
   if (others.length)
@@ -83,13 +85,14 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
 
   const s = svc?.service;
   const stack = s?.stack ?? 'unknown';
+  const isStatic = stack === 'vite-static';
   const port = s?.port ?? DEFAULT_PORT[stack] ?? 3000;
-  if (s && !s.port)
+  if (s && !s.port && !isStatic)
     warnings.push(
       `Port not detected; using ${port}. Make sure the app listens on process.env.PORT or ${port}.`,
     );
-  const health = s?.health ?? '/';
-  if (s && !s.health)
+  const health = isStatic ? '/' : (s?.health ?? '/');
+  if (s && !s.health && !isStatic)
     warnings.push(
       'No health-check route found; the Lambda readiness check will use "/". Run `ace fix` to add one.',
     );
@@ -103,7 +106,15 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
     blockers.push(`No start command found for "${svc?.name}". Add a "start" script.`);
 
   const env = s?.env ?? [];
-  const secrets = env.filter((e) => e.secret).map((e) => e.name);
+  // A static site has no server: anything it uses is shipped to every visitor's browser.
+  const secrets = isStatic ? [] : env.filter((e) => e.secret).map((e) => e.name);
+  if (isStatic && env.some((e) => e.secret))
+    warnings.push(
+      `Static sites cannot keep secrets: ${env
+        .filter((e) => e.secret)
+        .map((e) => e.name)
+        .join(', ')} would be visible to every visitor. Move that logic to a server or API.`,
+    );
   const plain = env.filter((e) => !e.secret && !e.public).map((e) => e.name);
   const memGb = 1;
   const L = PRICES.lambda;
@@ -168,6 +179,31 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
       note: '10 alarms and 1,000 emails/month are free; $0.10 per alarm-month beyond that.',
     },
   ];
+  if (isStatic) {
+    const keep = resources.filter((x) => x.module !== 'aws-starter');
+    resources.length = 0;
+    resources.push(
+      ...keep,
+      {
+        name: 'Site files',
+        aws: 'S3',
+        module: 'aws-static',
+        purpose: 'Private bucket with your built site and every past build (for rollback).',
+        keepsRunning: false,
+        monthlyUsd: { min: 0, max: round2(1 * PRICES.s3.storageGbMonth) },
+        note: 'A few MB per build; builds older than 90 days are deleted.',
+      },
+      {
+        name: 'HTTPS site (global CDN)',
+        aws: 'CloudFront',
+        module: 'aws-static',
+        purpose: 'Serves the site over HTTPS from edge locations worldwide.',
+        keepsRunning: false,
+        monthlyUsd: { min: 0, max: 0 },
+        note: 'Always free: 1 TB and 10M requests a month.',
+      },
+    );
+  }
   if (secrets.length) {
     resources.push({
       name: `${secrets.length} secret(s)`,
@@ -195,8 +231,9 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
       stack,
       port,
       health,
-      healthDetected: Boolean(s?.health),
+      healthDetected: isStatic || Boolean(s?.health),
       memory: 1024,
+      ...(isStatic ? { staticDir: 'dist' } : {}),
       ...(stack === 'fastapi'
         ? { asgiApp: s?.start?.startsWith('uvicorn ') ? s.start.slice(8) : 'main:app' }
         : {}),

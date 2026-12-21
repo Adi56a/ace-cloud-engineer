@@ -14,6 +14,7 @@ on:
         ".github/workflows/e2e-deploy.yml",
         "evals/apps/hello-node/**",
         "evals/run-workflow.py",
+        "evals/apps/vite-react/**",
         "packages/modules/**",
         "packages/ship/**",
       ]
@@ -182,3 +183,84 @@ jobs:
           aws logs delete-log-group --log-group-name "/aws/lambda/ace-$APP" 2>/dev/null || true
           echo "Remaining Lambda functions:"; aws lambda list-functions --query "Functions[?starts_with(FunctionName,'ace-')].FunctionName" --output text
           echo "Remaining images:"; aws ecr list-images --repository-name "ace-$APP" --query "length(imageIds)"
+
+  # Static site (Vite) on S3 + CloudFront, using the generated workflow as written. Runs after the
+  # Lambda job so the two never share the state bucket at the same time. CloudFront takes several
+  # minutes to create and to delete; cost is $0 (free tier).
+  static-site:
+    needs: deploy
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          package-manager-cache: false
+          node-version-file: .nvmrc
+      - name: Build ACE
+        run: |
+          corepack enable pnpm
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Generate deployment files (ace ship --write)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cp -r evals/apps/vite-react /tmp/site
+          ACE_HOME=/tmp/acehome node packages/cli/dist/index.js ship /tmp/site --write --repo "$GITHUB_REPOSITORY" --name "$APP"
+          test ! -e /tmp/site/Dockerfile
+          # Own state file, so this test can never touch the Lambda test's state.
+          sed -i 's#key     = "ace/app.tfstate"#key     = "ace/e2e-site.tfstate"#' /tmp/site/infra/app/main.tf
+          grep -q 'ace/e2e-site.tfstate' /tmp/site/infra/app/main.tf
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ env.ACE_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_wrapper: false
+      - name: Release 1 - run the generated ace-deploy.yml as written
+        env:
+          GITHUB_SHA: e2e00000000a0000
+        run: |
+          python3 evals/run-workflow.py /tmp/site/.github/workflows/ace-deploy.yml /tmp/site \
+            --var ACE_ROLE_ARN="$ACE_ROLE_ARN" --var ACE_STATE_BUCKET="$ACE_STATE_BUCKET"
+          curl -fsS "$GEN_URL/" | tee /dev/stderr | grep -q "ACE corpus vite-react"
+          curl -fsS "$GEN_URL/some/client/route" | grep -q "ACE corpus vite-react"   # SPA fallback
+          echo "Release 1 live at $GEN_URL"
+      - name: Release 2 - new build, same URL
+        env:
+          GITHUB_SHA: e2e00000000b0000
+        run: |
+          sed -i 's/ACE corpus vite-react/ACE corpus vite-react v2/' /tmp/site/index.html
+          rm -rf /tmp/site/.ace
+          python3 evals/run-workflow.py /tmp/site/.github/workflows/ace-deploy.yml /tmp/site \
+            --var ACE_ROLE_ARN="$ACE_ROLE_ARN" --var ACE_STATE_BUCKET="$ACE_STATE_BUCKET"
+          curl -fsS "$GEN_URL/" | grep -q "vite-react v2"
+          jq -e '.health == "success" and .image == "e2e00000000b" and .previousImage == "e2e00000000a"' /tmp/site/.ace/deploys/*.json
+      - name: Rollback - the generated rollback commands restore release 1
+        run: |
+          ROLLBACK=$(python3 - <<'PY'
+          import yaml
+          wf = yaml.safe_load(open("/tmp/site/.github/workflows/ace-deploy.yml"))
+          print(next(s["run"] for s in wf["jobs"]["deploy"]["steps"] if s.get("name", "").startswith("Roll back")))
+          PY
+          )
+          SITE_BUCKET="$GEN_SITE_BUCKET" DIST_ID="$GEN_DIST_ID" PREVIOUS_RELEASE="$GEN_PREVIOUS_RELEASE" bash -ec "$ROLLBACK"
+          for i in $(seq 1 40); do
+            BODY=$(curl -fsS "$GEN_URL/" || true)
+            if echo "$BODY" | grep -q "ACE corpus vite-react" && ! echo "$BODY" | grep -q "v2"; then echo "Rolled back to release 1"; exit 0; fi
+            sleep 15
+          done
+          echo "::error::rollback did not restore release 1"; exit 1
+      - name: Teardown (always)
+        if: always()
+        run: |
+          if [ -d /tmp/site/infra/app/.terraform ]; then
+            tofu -chdir=/tmp/site/infra/app destroy -input=false -auto-approve || true
+          fi
+          echo "Remaining ACE CloudFront distributions:"
+          aws cloudfront list-distributions --query "DistributionList.Items[?starts_with(Comment,'ACE static site')].Id" --output text
+          echo "Remaining site buckets:"
+          aws s3api list-buckets --query "Buckets[?starts_with(Name,'ace-$APP-site-')].Name" --output text

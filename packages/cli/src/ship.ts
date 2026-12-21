@@ -22,7 +22,9 @@ export function renderPlan(plan: ShipPlan): string {
   const L: string[] = [];
   L.push(`ACE Ship plan: ${plan.appName} → AWS ${plan.region} (${plan.tier} tier)`);
   L.push(
-    `Service: ${plan.service.name} (${plan.service.stack}) port ${plan.service.port}, health ${plan.service.health}`,
+    plan.service.stack === 'vite-static'
+      ? `Service: ${plan.service.name} (static site, built into ${plan.service.staticDir ?? 'dist'}/; served by CloudFront)`
+      : `Service: ${plan.service.name} (${plan.service.stack}) port ${plan.service.port}, health ${plan.service.health}`,
   );
   L.push('');
   L.push('What will be created in YOUR AWS account:');
@@ -69,7 +71,7 @@ export async function cmdShip(path: string, flags: ShipFlags): Promise<number> {
   if (!flags.write) {
     out('\nNothing was written and nothing was created in AWS.');
     out(
-      'Next: ace ship --write   (adds Dockerfile, infra/ and .github/workflows/ace-deploy.yml to this repo)',
+      `Next: ace ship --write   (adds ${plan.service.stack === 'vite-static' ? '' : 'Dockerfile, '}infra/ and .github/workflows/ace-deploy.yml to this repo)`,
     );
     return 0;
   }
@@ -114,9 +116,9 @@ export async function cmdShip(path: string, flags: ShipFlags): Promise<number> {
 Still nothing exists in AWS. To go live (you run these, with your own AWS login):
   1. cd infra/bootstrap && tofu init && tofu apply      (IAM role, registry, state bucket: storage only, ~$0)
   2. In GitHub > Settings > Secrets and variables > Actions > Variables, add the 3 outputs:
-     ACE_ROLE_ARN, ACE_STATE_BUCKET, ACE_ECR_URL
+     ACE_ROLE_ARN, ACE_STATE_BUCKET${plan.service.stack === 'vite-static' ? '' : ', ACE_ECR_URL'}
   3. Commit and push to main. The workflow builds, deploys, checks health and rolls back on failure.
-     Lambda costs $0 while idle; you pay only beyond the free tier. Remove: tofu -chdir=infra/app destroy`);
+     ${plan.service.stack === 'vite-static' ? 'The site costs $0 while idle (CloudFront free tier);' : 'Lambda costs $0 while idle;'} you pay only beyond the free tier. Remove: tofu -chdir=infra/app destroy`);
   return 0;
 }
 

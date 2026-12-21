@@ -83,7 +83,7 @@ def main() -> int:
             failed = True
     # Hand results back to the E2E job (image tag for teardown, URL).
     with open(os.environ["GITHUB_ENV"], "a", encoding="utf8") as f:
-        for k in ("IMAGE", "URL", "PREVIOUS_IMAGE"):
+        for k in ("IMAGE", "URL", "PREVIOUS_IMAGE", "RELEASE", "PREVIOUS_RELEASE", "SITE_BUCKET", "DIST_ID"):
             if env.get(k):
                 f.write(f"GEN_{k}={env[k]}\n")
     print("generated workflow result:", "failure" if failed else "success")

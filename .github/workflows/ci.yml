@@ -127,7 +127,9 @@ jobs:
           tofu fmt -check -recursive packages/modules
           cp -r evals/corpus/next-clean /tmp/shipcheck
           ACE_HOME=/tmp/acehome node packages/cli/dist/index.js ship /tmp/shipcheck --write --repo example/app
-          for d in packages/modules/aws-bootstrap packages/modules/aws-starter /tmp/shipcheck/infra/bootstrap /tmp/shipcheck/infra/app; do
+          cp -r evals/apps/vite-react /tmp/sitecheck
+          ACE_HOME=/tmp/acehome node packages/cli/dist/index.js ship /tmp/sitecheck --write --repo example/app
+          for d in packages/modules/aws-bootstrap packages/modules/aws-starter packages/modules/aws-static /tmp/shipcheck/infra/bootstrap /tmp/shipcheck/infra/app /tmp/sitecheck/infra/app; do
             echo "== $d"; tofu -chdir="$d" init -backend=false -input=false >/dev/null && tofu -chdir="$d" validate
           done
 
@@ -169,8 +171,18 @@ jobs:
           node packages/cli/dist/index.js ship /tmp/app --json --name ci-app > /tmp/plan.json
           echo "APP_PORT=$(jq -r .service.port /tmp/plan.json)" >> "$GITHUB_ENV"
           echo "APP_HEALTH=$(jq -r .service.health /tmp/plan.json)" >> "$GITHUB_ENV"
-          grep -E '^(FROM|RUN|CMD)' /tmp/app/Dockerfile
+          echo "APP_STACK=$(jq -r .service.stack /tmp/plan.json)" >> "$GITHUB_ENV"
+          grep -E '^(FROM|RUN|CMD)' /tmp/app/Dockerfile || true
+      - name: Static site - build it like the generated workflow does
+        if: env.APP_STACK == 'vite-static'
+        run: |
+          cd /tmp/app && npm ci && npm run build
+          test -f dist/index.html
+          grep -q "ACE corpus ${{ matrix.app }}" dist/index.html
+          grep -q "aws-static" /tmp/app/infra/app/main.tf
+          test ! -e /tmp/app/Dockerfile
       - name: Build the generated container
+        if: env.APP_STACK != 'vite-static'
         run: |
           for attempt in 1 2 3; do
             docker build --provenance=false -t ace-ci /tmp/app 2>&1 | tee /tmp/build.log && exit 0
@@ -179,6 +191,7 @@ jobs:
           done
           exit 1
       - name: Run it and check health and home page
+        if: env.APP_STACK != 'vite-static'
         run: |
           docker run -d --name app -p 18080:$APP_PORT -e APP_VERSION=ci ace-ci \
             || { sleep 10; docker rm -f app 2>/dev/null; docker run -d --name app -p 18080:$APP_PORT -e APP_VERSION=ci ace-ci; }

@@ -37,3 +37,9 @@ Thumbs.db
 # Eval fixtures intentionally contain fake .env files
 !evals/corpus/**/.env*
 !packages/action/dist/
+
+# OpenTofu working files (provider downloads are hundreds of MB)
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.backup

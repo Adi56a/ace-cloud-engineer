@@ -385,6 +385,47 @@ http
     lock(name)
 
 
+VITE_SCRIPTS = {"dev": "vite", "build": "vite build", "preview": "vite preview"}
+
+
+def vite_site(name: str, react: bool = False) -> None:
+    """Static single-page site built by Vite (deployed to S3 + CloudFront, no server)."""
+    files = {
+        **COMMON_NODE,
+        "index.html": f"""<!doctype html>
+<html lang="en">
+  <head><meta charset="UTF-8" /><title>{name}</title></head>
+  <body>
+    <div id="root">ACE corpus {name}</div>
+    <script type="module" src="/src/main.{'jsx' if react else 'js'}"></script>
+  </body>
+</html>
+""",
+    }
+    if react:
+        files["package.json"] = pkg(
+            name,
+            {"react": "19.1.10", "react-dom": "19.1.10"},
+            {"vite": "7.3.8", "@vitejs/plugin-react": "5.2.0"},
+            VITE_SCRIPTS,
+            type="module",
+        )
+        files["vite.config.js"] = "import react from '@vitejs/plugin-react';\nimport { defineConfig } from 'vite';\n\nexport default defineConfig({ plugins: [react()] });\n"
+        files["src/main.jsx"] = f"""import {{ createRoot }} from 'react-dom/client';
+
+function App() {{
+  return <h1>ACE corpus {name}</h1>;
+}}
+
+createRoot(document.getElementById('root')).render(<App />);
+"""
+    else:
+        files["package.json"] = pkg(name, None, {"vite": "7.3.8"}, VITE_SCRIPTS, type="module")
+        files["src/main.js"] = f"document.getElementById('root').textContent = 'ACE corpus {name}';\n"
+    write(name, files)
+    lock(name)
+
+
 def main() -> None:
     only = set(sys.argv[1:])
     apps = {
@@ -417,6 +458,8 @@ def main() -> None:
         "python-stdlib": python_stdlib,
         "node-http-secrets": node_secrets,
         "flask-healthz": lambda n: flask_app(n, "/healthz"),
+        "vite-react": lambda n: vite_site(n, react=True),
+        "vite-vanilla": vite_site,
     }
     for name, make in apps.items():
         if only and name not in only:
