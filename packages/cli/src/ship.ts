@@ -124,7 +124,14 @@ Still nothing exists in AWS. To go live (you run these, with your own AWS login)
 async function githubIds(repo: string): Promise<{ owner: number; repo: number } | undefined> {
   try {
     const res = await fetch(`https://api.github.com/repos/${repo}`, {
-      headers: { accept: 'application/vnd.github+json', 'user-agent': 'ace-cli' },
+      headers: {
+        accept: 'application/vnd.github+json',
+        'user-agent': 'ace-cli',
+        // Optional: avoids the 60-requests-per-hour limit for anonymous calls (e.g. on shared CI runners).
+        ...(process.env.GITHUB_TOKEN
+          ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` }
+          : {}),
+      },
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return undefined;

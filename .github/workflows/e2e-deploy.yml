@@ -49,6 +49,8 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm build
       - name: Generate deployment files (ace ship --write)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           cp -r evals/apps/hello-node /tmp/app
           ACE_HOME=/tmp/acehome node packages/cli/dist/index.js ship /tmp/app --write --repo "$GITHUB_REPOSITORY" --name "$APP"
