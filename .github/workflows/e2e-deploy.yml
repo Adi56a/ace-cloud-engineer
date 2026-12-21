@@ -221,9 +221,8 @@ jobs:
         with:
           tofu_wrapper: false
       - name: Release 1 - run the generated ace-deploy.yml as written
-        env:
-          GITHUB_SHA: e2e00000000a0000
         run: |
+          export GITHUB_SHA=e2e00000000a0000   # GitHub ignores step-level GITHUB_SHA; this gives each release its own ID
           python3 evals/run-workflow.py /tmp/site/.github/workflows/ace-deploy.yml /tmp/site \
             --var ACE_ROLE_ARN="$ACE_ROLE_ARN" --var ACE_STATE_BUCKET="$ACE_STATE_BUCKET"
           URL=$(tofu -chdir=/tmp/site/infra/app output -raw url)   # GEN_* values arrive in the next step
@@ -231,9 +230,8 @@ jobs:
           curl -fsS "$URL/some/client/route" | grep -q "ACE corpus vite-react"   # SPA fallback
           echo "Release 1 live at $URL"
       - name: Release 2 - new build, same URL
-        env:
-          GITHUB_SHA: e2e00000000b0000
         run: |
+          export GITHUB_SHA=e2e00000000b0000   # GitHub ignores step-level GITHUB_SHA; this gives each release its own ID
           sed -i 's/ACE corpus vite-react/ACE corpus vite-react v2/' /tmp/site/index.html
           rm -rf /tmp/site/.ace
           python3 evals/run-workflow.py /tmp/site/.github/workflows/ace-deploy.yml /tmp/site \
