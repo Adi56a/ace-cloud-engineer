@@ -97,6 +97,8 @@
 
 ## 6. Stage 3 — Ship to AWS (Weeks 18–27)
 
+> **Status (2026-12-21): safety foundation done** (`packages/safety`, `ace requests`, `ace audit`). Deployment work not started. See `progress.md`.
+
 **Safety foundation first (weeks 18–20), no server:**
 
 - `ActionRequest` model, policy engine (risk levels from `SECURITY.md`), single-use nonces, expiry.

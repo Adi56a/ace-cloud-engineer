@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@ace/engine": "workspace:*",
+    "@ace/safety": "workspace:*",
     "@ace/schemas": "workspace:*",
     "@ace/ui": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.3"

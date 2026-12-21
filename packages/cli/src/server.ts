@@ -5,6 +5,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { createRequire } from 'node:module';
 import { dirname, extname, join, normalize, sep } from 'node:path';
 import { applyFixes, ENGINE_VERSION, planFixes, RULES, runCheck } from '@ace/engine';
+import { sha256 } from '@ace/safety';
+import { runApproved } from './safety.js';
 import { ProjectStore } from './store.js';
 
 const MIME: Record<string, string> = {
@@ -167,7 +169,17 @@ export async function startServer(opts: ServerOptions): Promise<void> {
           files: plan.patches.map((p) => p.path),
         });
       }
-      const written = await applyFixes(project.path, plan.patches);
+      const written = await runApproved(
+        {
+          type: 'fix.apply',
+          environment: 'local',
+          target: project.path,
+          params: { findings: Math.max(1, plan.findingIds.length) },
+          planHash: sha256(plan.diff),
+          reason: 'Applied from the ACE app',
+        },
+        () => applyFixes(project.path, plan.patches),
+      );
       return send(res, 200, { written, findingIds: plan.findingIds });
     }
     return send(res, 404, { error: 'Not found' });

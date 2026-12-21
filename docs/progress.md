@@ -30,6 +30,7 @@ packages/schemas           Zod schemas: AppModel, Service, EnvVar, Finding, Chec
 packages/engine            workspace loader, detectors, 11 rules, score, fixer, reports
 packages/cli               `ace` CLI: check, fix, explain, detect, ui, serve, mcp; local project store
 packages/ui                React + Tailwind interface shared by `ace ui` and the desktop app
+packages/safety            Stage 3 safety layer: action requests, risk policy, signed approvals, nonces, audit log
 packages/action            ACE Guard GitHub Action (bundled to dist/index.js, committed)
 apps/desktop               ACE Desktop: Tauri 2 shell (Rust), sidecar build script, icons
 .github/workflows/desktop.yml  installers for Windows, macOS (arm64 + x64), Linux
@@ -122,9 +123,26 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 2. Optional: install Rust + MSVC Build Tools to run `pnpm --filter @ace/desktop dev` locally (see `apps/desktop/README.md`).
 3. Rotate the prototype secrets (still outstanding).
 
-## Next Stage: Stage 3 — Ship to AWS
+## Stage 3 — Ship to AWS: Status
 
-Starts with the safety foundation (Action Requests, policy engine, nonces) before any cloud write. Recommended only after the Stage 2 installers are verified on CI and a few real users have tried the beta.
+**Current stage: Stage 3, part 1 (safety foundation) done. Deployment (part 2) not started.**
+
+| Item                                                                                                                               | Status                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `ActionRequest` + `Approval` schemas; allow-list of 6 action types with bounded parameters                                         | ✅                                                                               |
+| Policy engine: risk 1–4 per action type × environment; level 4 needs the target name typed; AI agents can never request level 4    | ✅ tested                                                                        |
+| Per-user Ed25519 approval key; signatures over canonical JSON                                                                      | ✅ (file in the ACE data folder — moves to the OS keychain with the desktop app) |
+| Executor check `verifyAndConsume`: trusted key, signature, expiry, plan hash, policy re-check, single-use nonce                    | ✅ tested (tampering, foreign key, changed plan, replay, expiry)                 |
+| Hash-chained, append-only audit log with secret redaction (`ace audit --verify` detects edits and deletions)                       | ✅ tested                                                                        |
+| CLI: `ace requests list/create/show/approve/reject`, `ace audit [--verify]`                                                        | ✅ tested end to end                                                             |
+| `ace fix --apply` and the app's "Apply" now go through request → approval → verify → audit                                         | ✅                                                                               |
+| Merge-as-approval for CI deploys (plan hash committed in the PR), `.ace/deploys/` records, SNS alerts                              | ⏳ part 2                                                                        |
+| `packages/modules` (aws-bootstrap, aws-starter, ace-runner), planner + cost estimate, bundler, `ace ship`, health check + rollback | ⏳ part 2                                                                        |
+| Approvals screen in the desktop app                                                                                                | ⏳                                                                               |
+
+**Known limitations:** on Windows the key file's `600` mode is not enforced by NTFS (it sits in the per-user AppData folder). The audit log detects tampering but cannot prevent someone with file access from deleting the whole file; copies in `.ace/deploys/` and CI logs (part 2) cover that.
+
+**Next (Stage 3, part 2):** needs an AWS account to test against (Free Tier). Start with `aws-bootstrap` (OIDC role + permission boundary) written in OpenTofu, then the planner.
 
 ## Development Notes
 

@@ -225,6 +225,9 @@ importers:
       '@ace/engine':
         specifier: workspace:*
         version: link:../engine
+      '@ace/safety':
+        specifier: workspace:*
+        version: link:../safety
       '@ace/schemas':
         specifier: workspace:*
         version: link:../schemas
@@ -246,6 +249,12 @@ importers:
       ignore:
         specifier: ^7.0.18
         version: 7.0.18
+
+  packages/safety:
+    dependencies:
+      '@ace/schemas':
+        specifier: workspace:*
+        version: link:../schemas
 
   packages/schemas:
     dependencies:

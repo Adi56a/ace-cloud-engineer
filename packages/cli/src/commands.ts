@@ -105,7 +105,19 @@ export async function cmdFix(path: string, flags: FixFlags): Promise<number> {
     await createBranch(root, branch);
   }
 
-  const written = await applyFixes(root, plan.patches);
+  const { runApproved } = await import('./safety.js');
+  const { sha256 } = await import('@ace/safety');
+  const written = await runApproved(
+    {
+      type: 'fix.apply',
+      environment: 'local',
+      target: root,
+      params: { findings: Math.max(1, plan.findingIds.length) },
+      planHash: sha256(plan.diff),
+      reason: 'ace fix --apply',
+    },
+    () => applyFixes(root, plan.patches),
+  );
   out(`Applied fixes to: ${written.join(', ')}`);
 
   if (branch) {

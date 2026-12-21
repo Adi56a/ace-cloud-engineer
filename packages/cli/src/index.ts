@@ -2,6 +2,7 @@
 import { parseArgs } from 'node:util';
 import { ENGINE_VERSION } from '@ace/engine';
 import { cmdCheck, cmdDetect, cmdExplain, cmdFix } from './commands.js';
+import { cmdAudit, cmdRequests } from './safety.js';
 
 const HELP = `ace ${ENGINE_VERSION}: AI Cloud Engineer, the production engineer for apps built with AI
 
@@ -23,6 +24,11 @@ Usage:
       --port <n>            Port to use (default: random)
       --no-open             Don't open a browser automatically
   ace serve --desktop       Engine server for ACE Desktop (started by the desktop app)
+  ace requests [list]       Action requests waiting for your approval
+  ace requests create <type> --target <name> [--env preview|production] [--param k=v]
+  ace requests approve <id> [--confirm <target>]   Sign with your local approval key
+  ace requests reject <id>
+  ace audit [--verify]      Show the tamper-evident audit log, or check it is intact
   ace mcp                   Run as an MCP server for Claude Code, Cursor and other AI agents
 
 Everything runs on your computer. No code is uploaded.
@@ -48,6 +54,14 @@ async function main(argv: string[]): Promise<number> {
       port: { type: 'string' },
       'no-open': { type: 'boolean' },
       desktop: { type: 'boolean' },
+      env: { type: 'string' },
+      target: { type: 'string' },
+      param: { type: 'string', multiple: true },
+      plan: { type: 'string' },
+      reason: { type: 'string' },
+      confirm: { type: 'string' },
+      agent: { type: 'boolean' },
+      verify: { type: 'boolean' },
     },
   });
   const [command, arg] = positionals;
@@ -96,6 +110,10 @@ async function main(argv: string[]): Promise<number> {
       });
       return -1; // keep running
     }
+    case 'requests':
+      return cmdRequests(arg, positionals[2], values);
+    case 'audit':
+      return cmdAudit(arg === 'verify' || values.verify === true);
     case 'mcp': {
       const { startMcpServer } = await import('./mcp.js');
       await startMcpServer();

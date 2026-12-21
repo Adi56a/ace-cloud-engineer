@@ -20624,6 +20624,43 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
+// ../schemas/dist/action.js
+var ActionType = external_exports.enum([
+  "fix.apply",
+  "deploy.create",
+  "deploy.rollback",
+  "service.scale",
+  "secret.rotate",
+  "infra.destroy"
+]);
+var Environment = external_exports.enum(["local", "preview", "production"]);
+var RiskLevel = external_exports.union([external_exports.literal(1), external_exports.literal(2), external_exports.literal(3), external_exports.literal(4)]);
+var ActionRequest = external_exports.object({
+  version: external_exports.literal(1),
+  id: external_exports.string().uuid(),
+  type: ActionType,
+  environment: Environment,
+  /** Name of the thing acted on (service, stack, repo path). Typed back by the user for level 4. */
+  target: external_exports.string().min(1).max(200),
+  params: external_exports.record(external_exports.string(), external_exports.union([external_exports.string().max(500), external_exports.number(), external_exports.boolean()])),
+  risk: RiskLevel,
+  /** sha256 (hex) of the exact plan or diff being approved. */
+  planHash: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  reason: external_exports.string().max(1e3),
+  requestedBy: external_exports.enum(["human", "agent", "ci"]),
+  createdAt: external_exports.string().datetime(),
+  expiresAt: external_exports.string().datetime(),
+  nonce: external_exports.string().regex(/^[a-f0-9]{32}$/)
+});
+var Approval = external_exports.object({
+  requestId: external_exports.string().uuid(),
+  approvedBy: external_exports.string().min(1).max(200),
+  approvedAt: external_exports.string().datetime(),
+  keyId: external_exports.string().regex(/^[a-f0-9]{16}$/),
+  /** base64 Ed25519 signature over the canonical JSON of the request. */
+  signature: external_exports.string().min(1)
+});
+
 // ../schemas/dist/app-model.js
 var ValueSource = external_exports.enum(["detected", "ai", "user"]);
 var Stack = external_exports.enum(["nextjs", "node", "vite-static", "fastapi", "python", "unknown"]);
