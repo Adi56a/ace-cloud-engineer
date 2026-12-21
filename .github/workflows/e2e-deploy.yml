@@ -1,6 +1,7 @@
 # End-to-end test of ACE Ship against a real AWS account, then a full teardown.
 # Uses exactly what `ace ship --write` generates (Dockerfile with Lambda Web Adapter, infra/ with the
 # S3 backend) and the GitHub OIDC deploy role created by aws-bootstrap. Cost per run: ~$0.
+# Covers: first deploy, secrets from SSM, update in place, broken release + automatic rollback, teardown.
 # The values below are identifiers, not secrets: the role can only be assumed from this repo's main branch.
 name: E2E Deploy (real AWS)
 
@@ -8,7 +9,13 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [".github/workflows/e2e-deploy.yml", "evals/apps/hello-node/**", "packages/modules/**", "packages/ship/**"]
+    paths:
+      [
+        ".github/workflows/e2e-deploy.yml",
+        "evals/apps/hello-node/**",
+        "packages/modules/**",
+        "packages/ship/**",
+      ]
 
 permissions:
   id-token: write
@@ -23,6 +30,7 @@ env:
   ACE_ROLE_ARN: arn:aws:iam::555634208452:role/ace-acetest-deploy
   ACE_STATE_BUCKET: ace-acetest-state-20261221155257313200000001
   ACE_ECR_URL: 555634208452.dkr.ecr.us-east-1.amazonaws.com/ace-acetest
+  APP: acetest
 
 jobs:
   deploy:
@@ -41,8 +49,8 @@ jobs:
       - name: Generate deployment files (ace ship --write)
         run: |
           cp -r evals/apps/hello-node /tmp/app
-          ACE_HOME=/tmp/acehome node packages/cli/dist/index.js ship /tmp/app --write --repo "$GITHUB_REPOSITORY" --name acetest
-          echo "--- generated Dockerfile"; cat /tmp/app/Dockerfile
+          ACE_HOME=/tmp/acehome node packages/cli/dist/index.js ship /tmp/app --write --repo "$GITHUB_REPOSITORY" --name "$APP"
+          grep -q 'github_repository_id' /tmp/app/infra/bootstrap/main.tf && echo "OIDC trust pinned to repo IDs"
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ env.ACE_ROLE_ARN }}
@@ -51,6 +59,19 @@ jobs:
       - uses: opentofu/setup-opentofu@v1
         with:
           tofu_wrapper: false
+
+      # Same commands as the "Load secrets" step in the generated ace-deploy.yml.
+      - name: Load secrets from SSM Parameter Store
+        run: |
+          JSON=$(aws ssm get-parameters-by-path --path "/ace/$APP/" --with-decryption \
+            --query 'Parameters[].{k:Name,v:Value}' --output json \
+            | jq -c 'map({key: (.k | split("/") | last), value: .v}) | from_entries')
+          for v in $(echo "$JSON" | jq -r '.[]'); do echo "::add-mask::$v"; done
+          echo "TF_VAR_secret_env=$JSON" >> "$GITHUB_ENV"
+          EXPECTED=$(echo "$JSON" | jq -r '.APP_SECRET' | tr -d '\n' | sha256sum | cut -c1-12)
+          echo "SECRET_HASH=$EXPECTED" >> "$GITHUB_ENV"
+          echo "Loaded $(echo "$JSON" | jq 'length') secret(s)"
+
       - name: Version 1 - build, push, deploy
         run: |
           IMAGE="$ACE_ECR_URL:e2e-${GITHUB_SHA::12}-${GITHUB_RUN_ATTEMPT}-v1"
@@ -60,7 +81,7 @@ jobs:
           cd /tmp/app/infra/app
           tofu init -input=false -backend-config="bucket=$ACE_STATE_BUCKET" -backend-config="region=$AWS_REGION"
           tofu apply -input=false -auto-approve -var "image=$IMAGE" -var "env_app_version=v1"
-      - name: Version 1 - health check
+      - name: Version 1 - health check and secret delivered
         run: |
           URL=$(tofu -chdir=/tmp/app/infra/app output -raw url)
           echo "URL=$URL" >> "$GITHUB_ENV"
@@ -69,9 +90,11 @@ jobs:
             [ "$i" = 30 ] && { echo "::error::health check failed"; exit 1; }
             sleep 5
           done
-          BODY=$(curl -fsS "$URL/")
-          echo "$BODY"
-          echo "$BODY" | grep -q "version v1"
+          curl -fsS "$URL/" | tee /dev/stderr | grep -q "version v1"
+          GOT=$(curl -fsS "$URL/api/secret-check")
+          [ "$GOT" = "$SECRET_HASH" ] || { echo "::error::secret not delivered (got $GOT)"; exit 1; }
+          echo "Secret delivered from SSM (hash prefix matches)"
+
       - name: Version 2 - update in place (new image, same URL)
         run: |
           printf '// v2\n' >> /tmp/app/server.js
@@ -81,22 +104,53 @@ jobs:
           echo "IMAGE_V2=$IMAGE" >> "$GITHUB_ENV"
           tofu -chdir=/tmp/app/infra/app apply -input=false -auto-approve -var "image=$IMAGE" -var "env_app_version=v2"
           sleep 5
-          BODY=$(curl -fsS "$URL/")
-          echo "$BODY"
-          echo "$BODY" | grep -q "version v2"
+          curl -fsS "$URL/" | tee /dev/stderr | grep -q "version v2"
           [ "$(tofu -chdir=/tmp/app/infra/app output -raw url)" = "$URL" ]
-      - name: Measure cold and warm response time
+
+      # A broken release must be detected by the health check and rolled back to the previous image,
+      # using the same logic as the generated ace-deploy.yml.
+      - name: Version 3 (broken) - deploy, detect failure, roll back
+        run: |
+          cp /tmp/app/server.js /tmp/server.good.js
+          printf 'process.exit(1);\n' | cat - /tmp/server.good.js > /tmp/app/server.js
+          IMAGE="$ACE_ECR_URL:e2e-${GITHUB_SHA::12}-${GITHUB_RUN_ATTEMPT}-v3-broken"
+          docker build --provenance=false -t "$IMAGE" /tmp/app
+          docker push "$IMAGE"
+          echo "IMAGE_V3=$IMAGE" >> "$GITHUB_ENV"
+          cp /tmp/server.good.js /tmp/app/server.js
+          PREVIOUS=$(tofu -chdir=/tmp/app/infra/app output -raw image_in_use)
+          [ "$PREVIOUS" = "$IMAGE_V2" ] || { echo "::error::could not read the running image"; exit 1; }
+          tofu -chdir=/tmp/app/infra/app apply -input=false -auto-approve -var "image=$IMAGE" -var "env_app_version=v3"
+          HEALTHY=no
+          for i in $(seq 1 12); do
+            if curl -fsS "$URL/api/health" >/dev/null 2>&1; then HEALTHY=yes; break; fi
+            sleep 5
+          done
+          [ "$HEALTHY" = no ] || { echo "::error::broken release was reported healthy"; exit 1; }
+          echo "Broken release detected. Rolling back to $PREVIOUS"
+          tofu -chdir=/tmp/app/infra/app apply -input=false -auto-approve -var "image=$PREVIOUS" -var "env_app_version=v2"
+          for i in $(seq 1 30); do
+            if curl -fsS "$URL/api/health" >/dev/null 2>&1; then break; fi
+            [ "$i" = 30 ] && { echo "::error::rollback did not recover"; exit 1; }
+            sleep 5
+          done
+          curl -fsS "$URL/" | tee /dev/stderr | grep -q "version v2"
+          echo "Rollback restored version 2"
+
+      - name: Response times
         run: |
           for i in 1 2 3; do curl -s -o /dev/null -w "request $i: %{time_total}s\n" "$URL/api/health"; done
+
       - name: Teardown (always)
         if: always()
         run: |
           if [ -d /tmp/app/infra/app/.terraform ]; then
             tofu -chdir=/tmp/app/infra/app destroy -input=false -auto-approve -var "image=${IMAGE_V2:-${IMAGE_V1:-none}}" || true
           fi
-          for tag in "${IMAGE_V1##*:}" "${IMAGE_V2##*:}"; do
-            [ -n "$tag" ] && aws ecr batch-delete-image --repository-name ace-acetest --image-ids imageTag="$tag" >/dev/null || true
+          for tag in "${IMAGE_V1##*:}" "${IMAGE_V2##*:}" "${IMAGE_V3##*:}"; do
+            [ -n "$tag" ] && aws ecr batch-delete-image --repository-name "ace-$APP" --image-ids imageTag="$tag" >/dev/null || true
           done
-          aws logs delete-log-group --log-group-name /aws/lambda/ace-acetest 2>/dev/null || true
+          sleep 10
+          aws logs delete-log-group --log-group-name "/aws/lambda/ace-$APP" 2>/dev/null || true
           echo "Remaining Lambda functions:"; aws lambda list-functions --query "Functions[?starts_with(FunctionName,'ace-')].FunctionName" --output text
-          echo "Remaining images:"; aws ecr list-images --repository-name ace-acetest --query "length(imageIds)"
+          echo "Remaining images:"; aws ecr list-images --repository-name "ace-$APP" --query "length(imageIds)"
