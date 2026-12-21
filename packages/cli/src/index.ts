@@ -22,6 +22,7 @@ Usage:
   ace ui [path]             Open the visual interface in your browser (local only)
       --port <n>            Port to use (default: random)
       --no-open             Don't open a browser automatically
+  ace serve --desktop       Engine server for ACE Desktop (started by the desktop app)
   ace mcp                   Run as an MCP server for Claude Code, Cursor and other AI agents
 
 Everything runs on your computer. No code is uploaded.
@@ -46,6 +47,7 @@ async function main(argv: string[]): Promise<number> {
       id: { type: 'string', multiple: true },
       port: { type: 'string' },
       'no-open': { type: 'boolean' },
+      desktop: { type: 'boolean' },
     },
   });
   const [command, arg] = positionals;
@@ -78,14 +80,20 @@ async function main(argv: string[]): Promise<number> {
       return cmdExplain(arg);
     case 'detect':
       return cmdDetect(path);
-    case 'ui': {
-      const { startUiServer } = await import('./ui-server.js');
+    case 'ui':
+    case 'serve': {
+      const { startServer } = await import('./server.js');
       const port = values.port ? Number(values.port) : undefined;
       if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) {
         process.stderr.write('--port must be a number between 1 and 65535\n');
         return 2;
       }
-      await startUiServer(path, { port, open: !values['no-open'] });
+      await startServer({
+        projectPath: command === 'ui' ? path : arg,
+        port,
+        open: command === 'ui' && !values['no-open'],
+        desktop: command === 'serve' && values.desktop === true,
+      });
       return -1; // keep running
     }
     case 'mcp': {

@@ -36,3 +36,4 @@ Thumbs.db
 
 # Eval fixtures intentionally contain fake .env files
 !evals/corpus/**/.env*
+!packages/action/dist/

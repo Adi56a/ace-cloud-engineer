@@ -79,6 +79,8 @@ export async function detectApp(ws: Workspace, name?: string): Promise<DetectedA
   for (const dir of [...candidates].sort()) {
     const svc = (await detectNodeService(ws, dir)) ?? (await detectPythonService(ws, dir));
     if (!svc) continue;
+    // Desktop app shells (Tauri) are installed on users' computers, not deployed.
+    if (ws.has(joinRel(dir, 'src-tauri/tauri.conf.json'))) continue;
     // A root package.json that only orchestrates a monorepo is not itself a service.
     if (
       dir === '.' &&

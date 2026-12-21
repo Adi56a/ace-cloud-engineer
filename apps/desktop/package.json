@@ -1,0 +1,17 @@
+{
+  "name": "@ace/desktop",
+  "version": "0.2.0",
+  "private": true,
+  "description": "ACE Desktop: Tauri shell around the shared UI, with the ACE engine as a sidecar",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "sidecar": "node scripts/build-sidecar.mjs",
+    "tauri": "tauri",
+    "dev": "pnpm sidecar && tauri dev",
+    "bundle": "pnpm sidecar && tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

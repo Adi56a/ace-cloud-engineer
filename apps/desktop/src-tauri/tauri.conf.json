@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ACE",
+  "version": "0.2.0",
+  "identifier": "dev.ace-cloud-engineer.desktop",
+  "build": {
+    "frontendDist": "../../../packages/ui/dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "pnpm --filter @ace/ui dev",
+    "beforeBuildCommand": ""
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "ACE: AI Cloud Engineer",
+        "width": 1180,
+        "height": 820,
+        "minWidth": 760,
+        "minHeight": 560,
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "DeveloperTool",
+    "shortDescription": "Production readiness checks for apps built with AI",
+    "longDescription": "ACE checks your app before launch: leaked secrets, unsafe settings and things that break after deployment. It explains each issue in plain language and fixes many automatically. Runs entirely on your computer.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "externalBin": ["binaries/ace"],
+    "windows": {
+      "nsis": { "installMode": "currentUser", "compression": "lzma" }
+    }
+  }
+}

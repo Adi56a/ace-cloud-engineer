@@ -1,0 +1,20 @@
+{
+  "name": "@ace/action",
+  "version": "0.2.0",
+  "private": true,
+  "description": "ACE Guard: Production Readiness check on every pull request (GitHub Action)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/index.js --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@ace/engine": "workspace:*",
+    "@ace/schemas": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

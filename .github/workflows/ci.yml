@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
+  security-events: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -73,3 +75,29 @@ jobs:
           name: ace-binaries
           path: out/
           retention-days: 14
+
+  guard:
+    name: ACE Guard (dogfood)
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Enable pnpm
+        run: corepack enable pnpm
+      - name: Build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - id: ace
+        uses: ./packages/action
+        with:
+          fail-on: high
+      - if: always() && steps.ace.outputs.sarif-file != ''
+        uses: github/codeql-action/upload-sarif@v3
+        continue-on-error: true # code scanning must be enabled on the repository
+        with:
+          sarif_file: ${{ steps.ace.outputs.sarif-file }}
+          category: ace

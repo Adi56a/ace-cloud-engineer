@@ -1,0 +1,37 @@
+name: ACE Guard
+description: Production Readiness check for apps built with AI. Scores every pull request, flags new issues and can block merges.
+author: AI Cloud Engineer
+branding:
+  icon: shield
+  color: purple
+inputs:
+  path:
+    description: Project directory to check.
+    default: .
+  fail-on:
+    description: Fail when an issue at or above this severity exists (critical, high, medium, low, info), or "none".
+    default: critical
+  only-new:
+    description: When true, only issues introduced by the pull request make the check fail.
+    default: "true"
+  comment:
+    description: Post (and update) a summary comment on the pull request.
+    default: "true"
+  sarif-file:
+    description: Where to write SARIF results (upload them with github/codeql-action/upload-sarif).
+    default: ace-results.sarif
+  github-token:
+    description: Token used to comment on the pull request.
+    default: ${{ github.token }}
+outputs:
+  score:
+    description: Production Readiness Score of the checked code (0-100).
+  base-score:
+    description: Score of the pull request's base branch, if available.
+  new-issues:
+    description: Number of issues introduced by the pull request.
+  sarif-file:
+    description: Path of the SARIF file.
+runs:
+  using: node24
+  main: dist/index.js

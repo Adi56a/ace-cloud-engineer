@@ -20,6 +20,8 @@ export function isTestOrExample(path: string): boolean {
 
 /** Config files that legitimately reference localhost etc. */
 export function isToolingConfig(path: string): boolean {
+  // Build and maintenance scripts run on a developer machine or in CI, not in production.
+  if (/(^|\/)scripts\//.test(path)) return true;
   const name = path.slice(path.lastIndexOf('/') + 1);
   return /^(vite|vitest|next|nuxt|svelte|astro|tailwind|postcss|jest|playwright|cypress|eslint|webpack|rollup|tsup|babel|drizzle|prettier)\.config\.[^/]+$/.test(
     name,

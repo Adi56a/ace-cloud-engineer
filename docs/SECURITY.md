@@ -61,6 +61,9 @@ The product now uses the hybrid, local-first architecture in `ARCHITECTURE.md`. 
 13. **`ace ui` binds to `127.0.0.1` only**, on a random port, with a one-time token in the URL, an origin check on every request and WebSocket, and automatic shutdown when idle. This prevents other websites from reaching the local engine (DNS rebinding / CSRF).
 14. **Approvals happen only in a human-facing UI** (desktop, `ace ui`, CLI prompt or web). The MCP channel can create Action Requests but has no method that approves them.
 15. **Local credentials live in the OS keychain**, never in plain files, app storage or logs.
+16. **Desktop sidecar (Stage 2, implemented).** `ace serve --desktop` accepts only `127.0.0.1:<port>` as Host, only the Tauri webview origins (`http(s)://tauri.localhost`, `tauri://localhost`) besides itself, and requires the one-time token on every API call. It has no idle timeout and exits when the app closes its stdin. The window's Tauri capability grants only `core:default` and `dialog:allow-open`.
+17. **Inline suppressions must name the rule.** `// ace-ignore ACE-XXX-000 reason` silences one rule on the next line only; there is no blanket ignore.
+18. **Guard runs in the user's GitHub.** The Action only reads the checkout, writes SARIF and a job summary, and posts one PR comment with `GITHUB_TOKEN`. It never pushes code. Base-branch comparison uses a temporary `git worktree` that is always removed.
 
 ### Prototype issues: resolved by removal (2026-12-21)
 

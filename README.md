@@ -11,8 +11,10 @@ packages/
   schemas/   Shared Zod schemas (App Model, Finding)
   engine/    Core engine: detectors, rules, fixers, planner
   cli/       `ace` command-line tool, MCP server and `ace ui` server
-  ui/        Visual interface (React + Tailwind)
-apps/        Desktop app (Stage 2) and control plane (Stage 4) will live here
+  ui/        Visual interface (React + Tailwind), shared by `ace ui` and the desktop app
+  action/    ACE Guard GitHub Action
+apps/
+  desktop/   ACE Desktop (Tauri 2); the control plane (Stage 4) will live here too
 docs/        Strategy, product, architecture, roadmap, security, progress
   standard/  Production Readiness Standard (rule catalogue)
   research/  Validation kit: interview guide, repo corpus log
@@ -28,6 +30,9 @@ ace explain [rule-id]     # plain-language explanation of a rule
 ace ui [path]             # visual interface in your browser (local only)
 ace mcp                   # tools for Claude Code, Cursor and other MCP agents
 ```
+
+- **ACE Desktop** (beta): a desktop app with a projects list, drag-and-drop, fixes with preview, and score history. Windows, macOS and Linux installers are built in CI (`apps/desktop`).
+- **ACE Guard**: a GitHub Action that scores every pull request, comments with the score change, marks new issues and can block merges (`packages/action`).
 
 Everything runs on your computer. No code is uploaded.
 

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>ACE</title>
+  <rect width="1024" height="1024" rx="224" fill="#4f46e5"/>
+  <path d="M512 196 L780 820 H662 L604 676 H420 L362 820 H244 Z M512 360 L456 580 H568 Z" fill="#fff"/>
+  <circle cx="780" cy="250" r="70" fill="#22c55e"/>
+</svg>

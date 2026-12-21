@@ -74,6 +74,8 @@
 
 ## 5. Stage 2 — ACE Desktop Beta + Guard (Weeks 10–17) — no server
 
+> **Status (2026-12-21): core engineering done.** Desktop app code, Guard Action, project list + local score history, and installer CI are built. Not done yet: installers actually built and smoke-tested on CI (needs the repo pushed to GitHub), GitHub repo picker / OAuth, notifications, auto-updater, usability tests. See `progress.md`.
+
 **Build — Desktop (weeks 10–13):**
 
 - `apps/desktop`: Tauri 2 shell around `packages/ui`; engine binary as sidecar over JSON-RPC stdio.

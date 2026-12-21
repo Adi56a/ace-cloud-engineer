@@ -1,4 +1,4 @@
-import { isCode, lineAt } from './source.js';
+import { isCode, isToolingConfig, lineAt } from './source.js';
 import type { Workspace } from './workspace.js';
 
 export interface EnvUsage {
@@ -70,7 +70,7 @@ export function isKnownPublicKeyName(name: string): boolean {
 export async function findEnvUsages(ws: Workspace, files: readonly string[]): Promise<EnvUsage[]> {
   const out: EnvUsage[] = [];
   for (const file of files) {
-    if (!isCode(file)) continue;
+    if (!isCode(file) || isToolingConfig(file)) continue;
     const text = await ws.read(file);
     if (!text) continue;
     for (const re of PATTERNS) {

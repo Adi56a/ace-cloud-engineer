@@ -28,8 +28,11 @@ Single source of truth for the current state. Read this first when resuming work
 .github/workflows/ci.yml   CI on Windows/macOS/Linux + standalone binaries (5 platforms)
 packages/schemas           Zod schemas: AppModel, Service, EnvVar, Finding, CheckReport
 packages/engine            workspace loader, detectors, 11 rules, score, fixer, reports
-packages/cli               `ace` CLI: check, fix, explain, detect, ui, mcp
-packages/ui                React + Tailwind visual interface (served by `ace ui`)
+packages/cli               `ace` CLI: check, fix, explain, detect, ui, serve, mcp; local project store
+packages/ui                React + Tailwind interface shared by `ace ui` and the desktop app
+packages/action            ACE Guard GitHub Action (bundled to dist/index.js, committed)
+apps/desktop               ACE Desktop: Tauri 2 shell (Rust), sidecar build script, icons
+.github/workflows/desktop.yml  installers for Windows, macOS (arm64 + x64), Linux
 docs/                      all documentation; standard/ and research/
 evals/corpus               5 fixture apps with expected findings
 .aceignore                 keeps ACE from scanning its own insecure fixtures
@@ -92,17 +95,42 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 - The Bun binary embeds the runtime (~160 MB on Windows). Acceptable for CLI downloads; it must shrink before the desktop app ships.
 - `ace fix --pr` needs the GitHub CLI (`gh`) and a configured `origin` remote.
 
-## Next Stage: Stage 2 — ACE Desktop Beta + Guard
+## Stage 2 — ACE Desktop Beta + Guard: Status
 
-Can start now. Stage 1's open items (more rules, OSV, launch) continue in parallel:
+**Current stage: Stage 2, core engineering done. Installers not yet produced (needs GitHub).**
 
-1. `apps/desktop`: Tauri 2 shell around `packages/ui`, with the engine as a sidecar. First, cut the sidecar size.
-2. `packages/action`: `ace-guard` GitHub Action (PR comments, SARIF upload, score delta).
-3. Publish Stage 1: GitHub repo, npm `ace` package (name availability to be checked), MCP registry, landing page on GitHub Pages.
+| Item                                                                                                                                                                    | Status                                                       |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Engine server `ace serve --desktop`: random port, `{port, token}` handshake on stdout, Tauri origins + CORS, exits when the app closes                                  | ✅ tested                                                    |
+| Local project store + score history (`%APPDATA%\ace\projects.json`, `~/Library/Application Support/ace`, `~/.config/ace`; override `ACE_HOME`)                          | ✅                                                           |
+| UI: Projects list (score, last checked), drag-and-drop / folder picker (desktop) or path box (browser), Launch Check, History chart, Settings (privacy, data folder)    | ✅ verified in browser                                       |
+| `apps/desktop`: Tauri 2 shell — sidecar start/stop, `engine_info` command, tray (Open / Quit), close-to-tray, minimal capabilities, CSP                                 | ✅ written, ⏳ not compiled locally (no Rust here)           |
+| Installers (NSIS .exe, .msi, .dmg/.app, AppImage, .deb), unsigned, via `tauri-action`; draft GitHub Release on `v*` tags                                                | ✅ workflow written, ⏳ first run after push                 |
+| ACE Guard Action: score + delta vs base branch, NEW-issue marking, PR comment (updated in place), job summary, inline annotations, SARIF, fail on new issues ≥ severity | ✅ tested on a simulated PR                                  |
+| CI dogfoods Guard on this repo (`guard` job)                                                                                                                            | ✅ written                                                   |
+| Markdown report (`renderMarkdown`) and inline suppressions (`// ace-ignore ACE-XXX-000`)                                                                                | ✅ tested                                                    |
+| Tests: 20 passing; lint, typecheck, build green; ACE scores this repo 100/100                                                                                           | ✅                                                           |
+| Engine size                                                                                                                                                             | ⚠️ still ~160 MB raw / ~82 MB compressed — accepted for beta |
+| GitHub repo picker + sign-in, native notifications, auto-updater, onboarding polish, usability test with 5 users                                                        | ⏳                                                           |
+| AI explanations (BYO key / Ollama)                                                                                                                                      | ⏳ placeholder in Settings                                   |
+
+**How to open the unsigned beta:** Windows — "More info → Run anyway" on the SmartScreen prompt. macOS — right-click the app → Open (or System Settings → Privacy & Security → Open Anyway). Linux — `chmod +x` the AppImage.
+
+**Founder actions to finish Stage 2**
+
+1. Create the GitHub repository and push `main` (CI then builds installers; push a `v0.2.0` tag for a draft release).
+2. Optional: install Rust + MSVC Build Tools to run `pnpm --filter @ace/desktop dev` locally (see `apps/desktop/README.md`).
+3. Rotate the prototype secrets (still outstanding).
+
+## Next Stage: Stage 3 — Ship to AWS
+
+Starts with the safety foundation (Action Requests, policy engine, nonces) before any cloud write. Recommended only after the Stage 2 installers are verified on CI and a few real users have tried the beta.
 
 ## Development Notes
 
 - pnpm is provided by Corepack: run `corepack enable pnpm` once, then `pnpm install` and `pnpm check`.
 - Try it: `pnpm build`, then `node packages/cli/dist/index.js check evals/corpus/next-leaky` or `... ui evals/corpus/next-leaky`.
+- Desktop dev: `pnpm build`, then `pnpm --filter @ace/desktop dev` (needs Rust + Bun). Browser equivalent: `node packages/cli/dist/index.js ui`.
+- Guard locally: build, then run `node packages/action/dist/index.js` with `GITHUB_WORKSPACE` set.
 - Use in Claude Code: `claude mcp add ace -- node <repo>/packages/cli/dist/index.js mcp`.
 - `pnpm-workspace.yaml` allows only `esbuild` to run install scripts (pnpm 12 supply-chain policy).

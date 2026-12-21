@@ -4,7 +4,7 @@ import { type DetectedApp, detectApp, filesOfService } from './detect.js';
 import { type RawFinding, RULES, type Rule, type RuleContext } from './rules/index.js';
 import { pillarScores, scoreFindings, severityCounts, severityRank } from './score.js';
 import { ENGINE_VERSION } from './version.js';
-import { loadWorkspace } from './workspace.js';
+import { loadWorkspace, type Workspace } from './workspace.js';
 
 export interface CheckOptions {
   /** Only run these rule IDs. */
@@ -38,6 +38,7 @@ export async function runCheck(path: string, opts: CheckOptions = {}): Promise<C
   const raw = new Map<string, { rule: Rule; finding: RawFinding }>();
   for (const rule of selected) {
     for (const f of await rule.check(ctx)) {
+      if (await isSuppressed(ws, rule.id, f)) continue;
       const id = [rule.id, f.file ?? f.service ?? '', f.line ?? ''].join(':');
       if (raw.has(id)) continue;
       raw.set(id, { rule, finding: f });
@@ -78,4 +79,18 @@ export async function runCheck(path: string, opts: CheckOptions = {}): Promise<C
     findings,
   };
   return { report, app, raw, ctx };
+}
+
+/**
+ * Inline suppression: `// ace-ignore ACE-CFG-002 reason` on the finding's line or the line above.
+ * The rule id is required so one comment cannot silence everything.
+ */
+async function isSuppressed(ws: Workspace, ruleId: string, f: RawFinding): Promise<boolean> {
+  if (!f.file || !f.line) return false;
+  const text = await ws.read(f.file);
+  if (!text) return false;
+  const lines = text.split('\n');
+  return [lines[f.line - 1], lines[f.line - 2]].some(
+    (l) => l !== undefined && new RegExp(`ace-ignore\\s+${ruleId}\\b`).test(l),
+  );
 }

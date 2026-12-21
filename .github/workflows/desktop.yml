@@ -1,0 +1,67 @@
+name: Desktop
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+    branches: [main]
+    paths: ["apps/desktop/**", "packages/**", ".github/workflows/desktop.yml"]
+
+permissions:
+  contents: write # create draft releases for tags
+
+jobs:
+  build:
+    name: Installer (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x64, os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin }
+          - { name: macos-x64, os: macos-latest, target: x86_64-apple-darwin }
+          - { name: linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Enable pnpm
+        run: corepack enable pnpm
+      - name: Install and build engine + UI
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Build sidecar
+        run: pnpm --filter @ace/desktop sidecar
+        env:
+          TAURI_TARGET_TRIPLE: ${{ matrix.target }}
+      - name: Build installers
+        uses: tauri-apps/tauri-action@v0
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          args: --target ${{ matrix.target }}
+          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+          releaseName: ${{ startsWith(github.ref, 'refs/tags/v') && format('ACE {0} (beta)', github.ref_name) || '' }}
+          releaseBody: Unsigned beta build. See docs/progress.md for how to open unsigned apps on Windows and macOS.
+          releaseDraft: true
+          prerelease: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ace-desktop-${{ matrix.name }}
+          path: apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/
+          retention-days: 14
