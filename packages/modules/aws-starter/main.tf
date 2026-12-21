@@ -52,6 +52,8 @@ variable "secrets" {
 
 locals {
   prefix = "ace-${var.app_name}"
+  # Public images (public.ecr.aws/...) need no registry access role; used for smoke tests.
+  public_image = startswith(var.image, "public.ecr.aws/")
   tags   = { "managed-by" = "ace", "ace-app" = var.app_name }
 }
 
@@ -102,10 +104,13 @@ resource "aws_apprunner_service" "this" {
 
   source_configuration {
     auto_deployments_enabled = false
-    authentication_configuration { access_role_arn = aws_iam_role.access.arn }
+    dynamic "authentication_configuration" {
+      for_each = local.public_image ? [] : [1]
+      content { access_role_arn = aws_iam_role.access.arn }
+    }
     image_repository {
       image_identifier      = var.image
-      image_repository_type = "ECR"
+      image_repository_type = local.public_image ? "ECR_PUBLIC" : "ECR"
       image_configuration {
         port                          = tostring(var.port)
         runtime_environment_variables = var.env

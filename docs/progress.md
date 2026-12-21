@@ -152,7 +152,9 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 **AWS cost rule (founder decision):** before anything is created in AWS, list every resource, whether it runs 24/7, its monthly cost and how to delete it. `ace ship` prints exactly this table. Starter tier: ~$5.50/month while the app exists (App Runner idle memory); the rest is storage costing cents. `tofu -chdir=infra/app destroy` stops all running costs.
 
-**Next:** first real deploy of a sample app to the founder's AWS account, then teardown and a report of what remains.
+**First real AWS test (2026-12-21):** `aws-bootstrap` applied cleanly in the founder's account (13 resources: OIDC, bounded deploy role, state bucket, ECR; storage only, ~$0). A $0.01 zero-spend budget alert was created. **`aws-starter` failed: AWS no longer lets new accounts create App Runner services** ("Account can't create new App Runner services"). The 4 partly created pieces were destroyed; no compute exists.
+
+**Decision needed / next:** replace App Runner in the starter tier. Recommended: **AWS Lambda (container image + Lambda Web Adapter + function URL)** — no cost when idle, 1M requests/month free, scales to zero. ECS Express Mode needs a load balancer (~$16+/month idle), too expensive for the zero-budget target.
 
 ## Development Notes
 
