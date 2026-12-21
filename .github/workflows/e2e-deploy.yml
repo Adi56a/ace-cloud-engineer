@@ -226,9 +226,10 @@ jobs:
         run: |
           python3 evals/run-workflow.py /tmp/site/.github/workflows/ace-deploy.yml /tmp/site \
             --var ACE_ROLE_ARN="$ACE_ROLE_ARN" --var ACE_STATE_BUCKET="$ACE_STATE_BUCKET"
-          curl -fsS "$GEN_URL/" | tee /dev/stderr | grep -q "ACE corpus vite-react"
-          curl -fsS "$GEN_URL/some/client/route" | grep -q "ACE corpus vite-react"   # SPA fallback
-          echo "Release 1 live at $GEN_URL"
+          URL=$(tofu -chdir=/tmp/site/infra/app output -raw url)   # GEN_* values arrive in the next step
+          curl -fsS "$URL/" | tee /dev/stderr | grep -q "ACE corpus vite-react"
+          curl -fsS "$URL/some/client/route" | grep -q "ACE corpus vite-react"   # SPA fallback
+          echo "Release 1 live at $URL"
       - name: Release 2 - new build, same URL
         env:
           GITHUB_SHA: e2e00000000b0000
