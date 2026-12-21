@@ -146,7 +146,7 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 | `ace ship` (plan only) and `ace ship --write` (approval + audit path; never overwrites files); CI runs `tofu validate`                                                                       | ✅                                                                               |
 | `ace-runner` probe, SNS alerts, `.ace/deploys/` records, static sites, RDS option                                                                                                            | ⏳                                                                               |
 | First real deploy in the founder's AWS account + teardown                                                                                                                                    | ⏳                                                                               |
-| Approvals screen in the desktop app                                                                                                                                                          | ⏳                                                                               |
+| Approvals screen in the desktop app ✅ (2026-12-22)                                                                                                                                          | ⏳                                                                               |
 
 **Known limitations:** on Windows the key file's `600` mode is not enforced by NTFS (it sits in the per-user AppData folder). The audit log detects tampering but cannot prevent someone with file access from deleting the whole file; copies in `.ace/deploys/` and CI logs (part 2) cover that.
 
@@ -163,6 +163,12 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 **Full pipeline test (2026-12-21): passed** — `.github/workflows/e2e-deploy.yml` builds ACE, runs `ace ship --write` on `evals/apps/hello-node`, logs in to AWS through GitHub OIDC (no stored keys), builds the generated Dockerfile (Lambda Web Adapter), pushes to ECR, deploys with the generated `infra/app` (S3 state backend), checks health, deploys version 2 to the same URL, then tears everything down. Cost $0. The first run found a real bug: GitHub now sends ID-based OIDC subjects (`repo:owner@id/name@id:...`); the bootstrap trust policy now accepts both forms and `ace ship` pins the repo IDs. Lambda re-creates its log group after teardown; the test now deletes it too.
 
 **Secrets + rollback test (2026-12-21): passed.** The E2E run now also proves (1) a SecureString from SSM (`/ace/acetest/APP_SECRET`, free, kept as a test fixture) reaches the running app (checked by hash prefix, value never printed), and (2) a broken release (process exits on start) fails the health check and is rolled back to the previous image automatically, restoring version 2. Teardown leaves no Lambda, image or log group.
+
+**More stacks (2026-12-22):** `evals/apps/` now has real Node, FastAPI and Next.js apps. CI (`ship-containers`) runs `ace ship --write` on each, builds the generated Dockerfile, starts it and checks `/api/health` and the home page. This found and fixed a false "no start command" blocker for Python apps.
+
+**Approvals screen (2026-12-22):** the app has an Approvals tab. It lists pending requests from AI assistants or CI with risk level, environment, parameters and plan hash, and offers one-click Approve/Reject (level 4 needs the target name typed). It also shows the audit log with a live integrity check. It uses the same signing and audit path as `ace requests`. Tested in the browser: an approval was signed and logged, a rejection was logged, and the log verified intact.
+
+**Deploy records (2026-12-22):** the generated `ace-deploy.yml` writes a JSON record per deploy (commit, actor, image, previous image, URL, health, rolled back, plan hash). It is shown on the run page and kept 90 days as an artifact. The real-AWS E2E test runs that exact script. Also fixed: the generated workflow now turns off the OpenTofu wrapper, which could corrupt `tofu output` values.
 
 **Still to test:** the generated `ace-deploy.yml` running from a user's own repo (the E2E test runs the same commands); the 30-app corpus deploy eval.
 

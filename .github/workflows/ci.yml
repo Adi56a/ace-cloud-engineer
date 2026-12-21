@@ -99,7 +99,7 @@ jobs:
         with:
           fail-on: high
       - if: always() && steps.ace.outputs.sarif-file != ''
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         continue-on-error: true # code scanning must be enabled on the repository
         with:
           sarif_file: ${{ steps.ace.outputs.sarif-file }}

@@ -29,7 +29,7 @@ jobs:
         with:
           fail-on: high
       - if: always()
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: ${{ steps.ace.outputs.sarif-file }}
 ```

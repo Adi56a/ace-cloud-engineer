@@ -142,7 +142,7 @@ jobs:
       - name: Deploy record (generated script)
         run: |
           sed -n '/name: Write deploy record/,/GITHUB_STEP_SUMMARY/p' /tmp/app/.github/workflows/ace-deploy.yml \
-            | sed '1,3d; s/^          //; s/\${{ steps.health.outcome }}/failure/; s/\${{ job.status }}/success/' > /tmp/record.sh
+            | sed '1,3d; s/^          //; s/[$]{{ steps.health.outcome }}/failure/; s/[$]{{ job.status }}/success/' > /tmp/record.sh
           IMAGE="$IMAGE_V3" PREVIOUS_IMAGE="$IMAGE_V2" bash -e /tmp/record.sh
           REC=$(ls .ace/deploys/*.json)
           jq -e '.app == env.APP and .rolledBack == true and (.planHash | length) == 64' "$REC"
