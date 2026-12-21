@@ -162,7 +162,9 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 **Full pipeline test (2026-12-21): passed** — `.github/workflows/e2e-deploy.yml` builds ACE, runs `ace ship --write` on `evals/apps/hello-node`, logs in to AWS through GitHub OIDC (no stored keys), builds the generated Dockerfile (Lambda Web Adapter), pushes to ECR, deploys with the generated `infra/app` (S3 state backend), checks health, deploys version 2 to the same URL, then tears everything down. Cost $0. The first run found a real bug: GitHub now sends ID-based OIDC subjects (`repo:owner@id/name@id:...`); the bootstrap trust policy now accepts both forms and `ace ship` pins the repo IDs. Lambda re-creates its log group after teardown; the test now deletes it too.
 
-**Still to test:** automatic rollback on a failing health check; secrets from SSM in a real deploy; the generated `ace-deploy.yml` file itself in a user repo (the E2E test runs the same steps).
+**Secrets + rollback test (2026-12-21): passed.** The E2E run now also proves (1) a SecureString from SSM (`/ace/acetest/APP_SECRET`, free, kept as a test fixture) reaches the running app (checked by hash prefix, value never printed), and (2) a broken release (process exits on start) fails the health check and is rolled back to the previous image automatically, restoring version 2. Teardown leaves no Lambda, image or log group.
+
+**Still to test:** the generated `ace-deploy.yml` running from a user's own repo (the E2E test runs the same commands); the 30-app corpus deploy eval.
 
 ## Development Notes
 
