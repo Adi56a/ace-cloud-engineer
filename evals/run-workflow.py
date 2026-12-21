@@ -79,7 +79,7 @@ def main() -> int:
         if step.get("id"):
             outcomes[step["id"]] = outcome
         if outcome == "failure":
-            print(f"::warning::step failed: {name}")
+            print(f"::error::generated workflow step failed: {name}")
             failed = True
     # Hand results back to the E2E job (image tag for teardown, URL).
     with open(os.environ["GITHUB_ENV"], "a", encoding="utf8") as f:

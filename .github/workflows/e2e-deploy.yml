@@ -238,8 +238,15 @@ jobs:
           rm -rf /tmp/site/.ace
           python3 evals/run-workflow.py /tmp/site/.github/workflows/ace-deploy.yml /tmp/site \
             --var ACE_ROLE_ARN="$ACE_ROLE_ARN" --var ACE_STATE_BUCKET="$ACE_STATE_BUCKET"
-          curl -fsS "$GEN_URL/" | grep -q "vite-react v2"
-          jq -e '.health == "success" and .image == "e2e00000000b" and .previousImage == "e2e00000000a"' /tmp/site/.ace/deploys/*.json
+          for i in $(seq 1 20); do
+            curl -fsS "$GEN_URL/" | grep -q "vite-react v2" && break
+            [ "$i" = 20 ] && { echo "::error::release 2 page not served: $(curl -sS "$GEN_URL/" | head -c 300)"; exit 1; }
+            sleep 15
+          done
+          REC=$(cat /tmp/site/.ace/deploys/*.json)
+          echo "$REC"
+          echo "$REC" | jq -e '.health == "success" and .image == "e2e00000000b" and .previousImage == "e2e00000000a"' \
+            || { echo "::error::unexpected deploy record: $(echo "$REC" | jq -c '{health,image,previousImage,status}')"; exit 1; }
       - name: Rollback - the generated rollback commands restore release 1
         run: |
           ROLLBACK=$(python3 - <<'PY'
