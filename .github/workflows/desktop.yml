@@ -24,8 +24,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
       - uses: oven-sh/setup-bun@v2
@@ -61,7 +61,7 @@ jobs:
           releaseBody: Unsigned beta build. See docs/progress.md for how to open unsigned apps on Windows and macOS.
           releaseDraft: true
           prerelease: true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: ace-desktop-${{ matrix.name }}
           path: apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/

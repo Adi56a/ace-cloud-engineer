@@ -96,7 +96,8 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
       `Database detected (${s.databases.join(', ')}). The starter tier does not create one: keep your existing hosted database (Neon, Supabase, etc.) and add its URL as a secret.`,
     );
   }
-  if (s && !s.start && stack !== 'nextjs')
+  // Python images start with uvicorn (FastAPI) or main.py; only Node needs a start script.
+  if (s && !s.start && stack === 'node')
     blockers.push(`No start command found for "${svc?.name}". Add a "start" script.`);
 
   const env = s?.env ?? [];

@@ -60,3 +60,15 @@ describe('ship bundler', () => {
     expect(() => bundleShip({ blockers: [] } as never, { githubRepository: 'x; rm' })).toThrow();
   });
 });
+
+describe('real sample apps (evals/apps)', () => {
+  const app = (name: string) => join(__dirname, '../../../evals/apps', name);
+  it.each(['hello-node', 'hello-fastapi', 'hello-next'])(
+    '%s plans without blockers',
+    async (name) => {
+      const p = planShip(await detectApp(await loadWorkspace(app(name))), { appName: name });
+      expect(p.blockers).toEqual([]);
+      expect(p.service.health).toBe('/api/health');
+    },
+  );
+});

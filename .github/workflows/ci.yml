@@ -23,8 +23,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
       - name: Enable pnpm
@@ -47,8 +47,8 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
       - uses: oven-sh/setup-bun@v2
@@ -70,7 +70,7 @@ jobs:
           done
       - name: Smoke test (linux-x64)
         run: ./out/ace-linux-x64/ace check evals/corpus/next-clean --fail-on low
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: ace-binaries
           path: out/
@@ -81,8 +81,8 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
       - name: Enable pnpm
@@ -107,8 +107,8 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
       - uses: opentofu/setup-opentofu@v1
@@ -126,3 +126,38 @@ jobs:
           for d in packages/modules/aws-bootstrap packages/modules/aws-starter /tmp/shipcheck/infra/bootstrap /tmp/shipcheck/infra/app; do
             echo "== $d"; tofu -chdir="$d" init -backend=false -input=false >/dev/null && tofu -chdir="$d" validate
           done
+
+  ship-containers:
+    name: Generated container works (${{ matrix.app }})
+    needs: check
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [hello-node, hello-fastapi, hello-next]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: Build ACE
+        run: |
+          corepack enable pnpm
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Generate files with ace ship --write
+        run: |
+          cp -r evals/apps/${{ matrix.app }} /tmp/app
+          ACE_HOME=/tmp/acehome node packages/cli/dist/index.js ship /tmp/app --write --repo example/app --name ci-${{ matrix.app }}
+          PORT=$(node packages/cli/dist/index.js ship /tmp/app --json --name x | jq -r .service.port)
+          echo "APP_PORT=$PORT" >> "$GITHUB_ENV"
+      - name: Build and run the container (no AWS)
+        run: |
+          docker build --provenance=false -t ace-ci /tmp/app
+          docker run -d --name app -p 18080:$APP_PORT -e APP_VERSION=ci ace-ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18080/api/health; then echo; break; fi
+            [ "$i" = 30 ] && { docker logs app; echo "::error::container never became healthy"; exit 1; }
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:18080/ | tee /dev/stderr | grep -q "version ci"

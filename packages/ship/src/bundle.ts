@@ -184,8 +184,8 @@ jobs:
     runs-on: ubuntu-latest
     if: \${{ vars.ACE_ROLE_ARN != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: actions/checkout@v5
+      - uses: aws-actions/configure-aws-credentials@v5
         with:
           role-to-assume: \${{ vars.ACE_ROLE_ARN }}
           aws-region: \${{ env.AWS_REGION }}
