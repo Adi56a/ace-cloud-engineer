@@ -174,6 +174,8 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 **30-app deploy corpus (2026-12-22):** `evals/apps/` holds 30 real apps (Node: plain CJS/ESM, Express ×5 incl. pnpm/yarn/TypeScript/static, Fastify, Koa, Hono; Next.js: app router, pages router, src dir, standalone, pnpm, API-only; Python: FastAPI ×5 layouts, Flask ×3, stdlib), generated reproducibly by `evals/make-corpus.py`. Every app is planned in unit tests (no blockers, health route found). In CI, each one is shipped with `ace ship --write`, its generated container is built and started, and the health route and home page are checked. Four real ACE bugs were found and fixed: router-mounted health routes (`app.use('/api', router)`), FastAPI apps inside a package (`app.main:app`), build failures hidden by `|| true`, and `pnpm start` in a runtime image without pnpm. Every app has passed. Some runs see network or Docker flakes with 30 parallel builds, so builds retry with backoff.
 
+**Alerts (2026-12-22): passed on real AWS.** Every app gets an SNS alert topic and 3 CloudWatch alarms: crashes/timeouts (Lambda `Errors`), 5+ server errors in 5 minutes (`Url5xxCount`) and throttling. They notify on alarm and on recovery. Email is optional through the repository variable `ACE_ALERT_EMAIL`, so it is never committed; AWS asks the user to confirm it once. A rollback also publishes a notice to the topic. Cost: free tier (10 alarms, 1,000 emails/month), then $0.10 per alarm-month; shown in the plan. The E2E test checks that all 3 alarms are wired to the topic and that teardown removes them.
+
 **Still to test:** a deploy from a separate user repository (needs a second repo; the same file is now proven step by step).
 
 ## Development Notes
