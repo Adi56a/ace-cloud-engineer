@@ -24,6 +24,18 @@ variable "github_repository" {
   type        = string
 }
 
+variable "github_owner_id" {
+  description = "Numeric GitHub owner ID (pins the trust to this exact account). \"*\" accepts any."
+  type        = string
+  default     = "*"
+}
+
+variable "github_repository_id" {
+  description = "Numeric GitHub repository ID. \"*\" accepts any."
+  type        = string
+  default     = "*"
+}
+
 variable "deploy_branch" {
   description = "Only workflows on this branch may assume the deploy role."
   type        = string
@@ -40,9 +52,11 @@ data "aws_caller_identity" "me" {}
 data "aws_region" "current" {}
 
 locals {
-  prefix = "ace-${var.app_name}"
-  tags   = { "managed-by" = "ace", "ace-app" = var.app_name }
-  oidc   = "token.actions.githubusercontent.com"
+  prefix   = "ace-${var.app_name}"
+  tags     = { "managed-by" = "ace", "ace-app" = var.app_name }
+  oidc     = "token.actions.githubusercontent.com"
+  gh_owner = split("/", var.github_repository)[0]
+  gh_repo  = split("/", var.github_repository)[1]
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -188,7 +202,14 @@ resource "aws_iam_role" "deploy" {
       Condition = {
         StringEquals = {
           "${local.oidc}:aud" = "sts.amazonaws.com"
-          "${local.oidc}:sub" = "repo:${var.github_repository}:ref:refs/heads/${var.deploy_branch}"
+        }
+        # GitHub sends either the classic subject or one with immutable owner/repo IDs
+        # ("repo:owner@123/name@456:ref:..."). Pinning the IDs survives renames of the owner or repo.
+        StringLike = {
+          "${local.oidc}:sub" = [
+            "repo:${var.github_repository}:ref:refs/heads/${var.deploy_branch}",
+            "repo:${local.gh_owner}@${var.github_owner_id}/${local.gh_repo}@${var.github_repository_id}:ref:refs/heads/${var.deploy_branch}",
+          ]
         }
       }
     }]

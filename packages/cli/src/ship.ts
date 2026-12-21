@@ -80,9 +80,12 @@ export async function cmdShip(path: string, flags: ShipFlags): Promise<number> {
     return 2;
   }
   const svc = app.services.find((s) => s.name === plan.service.name);
+  const ids = await githubIds(repo);
   const patches = bundleShip(plan, {
     githubRepository: repo,
     packageManager: svc?.service.packageManager,
+    githubOwnerId: ids?.owner,
+    githubRepositoryId: ids?.repo,
   });
   const fresh = patches.filter((p) => !existsSync(join(root, p.path)));
   const kept = patches.filter((p) => !fresh.includes(p));
@@ -115,4 +118,19 @@ Still nothing exists in AWS. To go live (you run these, with your own AWS login)
   3. Commit and push to main. The workflow builds, deploys, checks health and rolls back on failure.
      Lambda costs $0 while idle; you pay only beyond the free tier. Remove: tofu -chdir=infra/app destroy`);
   return 0;
+}
+
+/** Public GitHub IDs of a repository (no login needed for public repos). Undefined if unavailable. */
+async function githubIds(repo: string): Promise<{ owner: number; repo: number } | undefined> {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${repo}`, {
+      headers: { accept: 'application/vnd.github+json', 'user-agent': 'ace-cli' },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return undefined;
+    const data = (await res.json()) as { id?: number; owner?: { id?: number } };
+    return data.id && data.owner?.id ? { owner: data.owner.id, repo: data.id } : undefined;
+  } catch {
+    return undefined;
+  }
 }
