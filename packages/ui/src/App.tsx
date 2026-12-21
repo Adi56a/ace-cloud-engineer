@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ApprovalsView } from './ApprovalsView';
 import { api, type Info, type RuleInfo } from './api';
 import { ProjectsView } from './ProjectsView';
 import { ProjectView } from './ProjectView';
 import { SettingsView } from './SettingsView';
 
-type View = { name: 'projects' } | { name: 'project'; id: string } | { name: 'settings' };
+type View =
+  | { name: 'projects' }
+  | { name: 'project'; id: string }
+  | { name: 'approvals' }
+  | { name: 'settings' };
 
 export function App() {
   const [view, setView] = useState<View>(() => {
@@ -56,10 +61,16 @@ export function App() {
           </button>
           <div className="flex gap-1 text-sm">
             <NavButton
-              active={view.name !== 'settings'}
+              active={view.name === 'projects' || view.name === 'project'}
               onClick={() => setView({ name: 'projects' })}
             >
               Projects
+            </NavButton>
+            <NavButton
+              active={view.name === 'approvals'}
+              onClick={() => setView({ name: 'approvals' })}
+            >
+              Approvals
             </NavButton>
             <NavButton
               active={view.name === 'settings'}
@@ -84,6 +95,8 @@ export function App() {
             onBack={() => setView({ name: 'projects' })}
             notify={setToast}
           />
+        ) : view.name === 'approvals' ? (
+          <ApprovalsView notify={setToast} />
         ) : (
           <SettingsView info={info} />
         )}

@@ -197,6 +197,8 @@ jobs:
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
       - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_wrapper: false
       - name: Load secrets from SSM Parameter Store
         run: |
           JSON=$(aws ssm get-parameters-by-path --path "/ace/${plan.appName}/" --with-decryption \\
@@ -218,6 +220,7 @@ jobs:
         working-directory: infra/app
         run: |
           URL=$(tofu output -raw url)
+          echo "URL=$URL" >> "$GITHUB_ENV"
           for i in $(seq 1 30); do
             if curl -fsS "$URL${plan.service.health}" >/dev/null; then echo "Healthy: $URL"; exit 0; fi
             sleep 10
@@ -228,6 +231,27 @@ jobs:
         if: failure() && steps.health.outcome == 'failure' && env.PREVIOUS_IMAGE != ''
         working-directory: infra/app
         run: tofu apply -input=false -auto-approve -var "image=$PREVIOUS_IMAGE"
+      # Deploy record: what ran, which image, the result and any rollback. Kept 90 days as an
+      # artifact and shown on the run page. Plain facts only: secrets are never included.
+      - name: Write deploy record
+        if: always()
+        run: |
+          mkdir -p .ace/deploys
+          REC=".ace/deploys/$(date -u +%Y%m%dT%H%M%SZ)-\${GITHUB_SHA::12}.json"
+          jq -n --arg app ${q(plan.appName)} --arg commit "$GITHUB_SHA" --arg actor "$GITHUB_ACTOR" \\
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \\
+            --arg image "\${IMAGE:-}" --arg previous "\${PREVIOUS_IMAGE:-}" --arg url "\${URL:-}" \\
+            --arg health "\${{ steps.health.outcome }}" --arg status "\${{ job.status }}" \\
+            --arg planHash ${q(plan.planHash)} --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \\
+            '{app:$app, at:$at, commit:$commit, actor:$actor, run:$run, image:$image, previousImage:$previous,
+              url:$url, health:$health, rolledBack:($health=="failure" and $previous!=""), status:$status, planHash:$planHash}' > "$REC"
+          { echo "### ACE deploy record"; echo '\`\`\`json'; cat "$REC"; echo '\`\`\`'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: ace-deploy-record
+          path: .ace/deploys/
+          retention-days: 90
 `;
 }
 

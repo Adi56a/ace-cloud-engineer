@@ -5,8 +5,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { createRequire } from 'node:module';
 import { dirname, extname, join, normalize, sep } from 'node:path';
 import { applyFixes, ENGINE_VERSION, planFixes, RULES, runCheck } from '@ace/engine';
-import { sha256 } from '@ace/safety';
-import { runApproved } from './safety.js';
+import { RISK_LABEL, sha256 } from '@ace/safety';
+import { decideRequest, openSafety, runApproved } from './safety.js';
 import { ProjectStore } from './store.js';
 
 const MIME: Record<string, string> = {
@@ -131,6 +131,45 @@ export async function startServer(opts: ServerOptions): Promise<void> {
           pillar,
         })),
       );
+    }
+    if (path === '/api/requests' && method === 'GET') {
+      const s = await openSafety();
+      const now = new Date();
+      return send(
+        res,
+        200,
+        (await s.requests.list()).map((e) => ({
+          ...e.request,
+          status: e.status,
+          expired: e.status === 'pending' && new Date(e.request.expiresAt) <= now,
+          riskLabel: RISK_LABEL[e.request.risk],
+          approvedBy: e.approval?.approvedBy,
+        })),
+      );
+    }
+    const rq = /^\/api\/requests\/([0-9a-f-]{36})\/(approve|reject)$/.exec(path);
+    if (rq && method === 'POST') {
+      const body = await jsonBody(req);
+      try {
+        const done = await decideRequest(rq[1] as string, rq[2] as 'approve' | 'reject', {
+          confirm: typeof body.confirm === 'string' ? body.confirm : undefined,
+          how: 'app',
+        });
+        return send(res, 200, { id: done.request.id, status: done.status });
+      } catch (e) {
+        return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    if (path === '/api/audit' && method === 'GET') {
+      const s = await openSafety();
+      const broken = await s.audit.verify();
+      const entries = await s.audit.entries();
+      return send(res, 200, {
+        intact: !broken,
+        brokenAt: broken?.seq ?? null,
+        total: entries.length,
+        entries: entries.slice(-100).reverse(),
+      });
     }
     if (path === '/api/projects' && method === 'GET') return send(res, 200, store.list());
     if (path === '/api/projects' && method === 'POST') {

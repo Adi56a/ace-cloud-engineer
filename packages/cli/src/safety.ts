@@ -82,6 +82,35 @@ export async function runApproved<T>(
   }
 }
 
+/** Approves or rejects a pending request. Shared by `ace requests` and the app's Approvals screen. */
+export async function decideRequest(
+  idOrPrefix: string,
+  decision: 'approve' | 'reject',
+  opts: { confirm?: string | undefined; how: 'cli' | 'app' },
+): Promise<StoredRequest> {
+  const s = await openSafety();
+  const e = await s.requests.find(idOrPrefix);
+  if (!e) throw new Error(`No request matches "${idOrPrefix}".`);
+  if (e.status !== 'pending') throw new Error(`Request is already ${e.status}.`);
+  if (new Date(e.request.expiresAt) <= new Date()) throw new Error('Request has expired.');
+  if (decision === 'reject') {
+    const next = { ...e, status: 'rejected' as const };
+    await s.requests.save(next);
+    await s.audit.append('request.rejected', { id: e.request.id, by: approver(), how: opts.how });
+    return next;
+  }
+  const approval = approve(e.request, s.key, { approvedBy: approver(), confirm: opts.confirm });
+  const next = { ...e, status: 'approved' as const, approval };
+  await s.requests.save(next);
+  await s.audit.append('request.approved', {
+    id: e.request.id,
+    by: approval.approvedBy,
+    keyId: approval.keyId,
+    how: opts.how,
+  });
+  return next;
+}
+
 const out = (s: string) => process.stdout.write(`${s}\n`);
 const err = (s: string) => process.stderr.write(`${s}\n`);
 
@@ -161,34 +190,26 @@ export async function cmdRequests(
     case 'approve':
     case 'reject': {
       if (!arg) return fail('Give the request id (or its first 8 characters).');
-      const e = await s.requests.find(arg);
-      if (!e) return fail(`No request matches "${arg}".`);
       if (sub === 'show') {
+        const e = await s.requests.find(arg);
+        if (!e) return fail(`No request matches "${arg}".`);
         out(JSON.stringify(e, null, 2));
         return 0;
       }
-      if (e.status !== 'pending') return fail(`Request is already ${e.status}.`);
-      if (sub === 'reject') {
-        await s.requests.save({ ...e, status: 'rejected' });
-        await s.audit.append('request.rejected', { id: e.request.id, by: approver() });
-        out('Rejected.');
+      try {
+        const done = await decideRequest(arg, sub === 'approve' ? 'approve' : 'reject', {
+          confirm: flags.confirm,
+          how: 'cli',
+        });
+        out(
+          done.approval
+            ? `Approved and signed (key ${done.approval.keyId}). Valid until ${done.request.expiresAt}, usable once.`
+            : 'Rejected.',
+        );
         return 0;
+      } catch (e) {
+        return fail(e instanceof Error ? e.message : String(e));
       }
-      const approval = approve(e.request, s.key, {
-        approvedBy: approver(),
-        confirm: flags.confirm,
-      });
-      await s.requests.save({ ...e, status: 'approved', approval });
-      await s.audit.append('request.approved', {
-        id: e.request.id,
-        by: approval.approvedBy,
-        keyId: approval.keyId,
-        how: 'cli',
-      });
-      out(
-        `Approved and signed (key ${approval.keyId}). Valid until ${e.request.expiresAt}, usable once.`,
-      );
-      return 0;
     }
     default:
       return fail(`Unknown subcommand "${sub}". Use list, create, show, approve or reject.`);

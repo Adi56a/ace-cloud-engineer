@@ -39,6 +39,31 @@ export interface FixPreview {
   files: string[];
 }
 
+export interface ActionRequestView {
+  id: string;
+  type: string;
+  environment: 'local' | 'preview' | 'production';
+  target: string;
+  params: Record<string, string | number | boolean>;
+  planHash: string;
+  reason: string;
+  requestedBy: 'human' | 'agent' | 'ci';
+  risk: 1 | 2 | 3 | 4;
+  riskLabel: string;
+  createdAt: string;
+  expiresAt: string;
+  status: 'pending' | 'approved' | 'rejected' | 'executed' | 'failed';
+  expired: boolean;
+  approvedBy?: string;
+}
+
+export interface AuditView {
+  intact: boolean;
+  brokenAt: number | null;
+  total: number;
+  entries: { seq: number; at: string; event: string; data: Record<string, unknown> }[];
+}
+
 interface Connection {
   base: string;
   token: string;
@@ -89,6 +114,10 @@ export const api = {
   history: (id: string) => call<HistoryEntry[]>(`/api/projects/${id}/history`),
   previewFix: (id: string, ids: string[]) =>
     call<FixPreview>(`/api/projects/${id}/fix/preview`, 'POST', { ids }),
+  requests: () => call<ActionRequestView[]>('/api/requests'),
+  decide: (id: string, decision: 'approve' | 'reject', confirm?: string) =>
+    call<{ id: string; status: string }>(`/api/requests/${id}/${decision}`, 'POST', { confirm }),
+  audit: () => call<AuditView>('/api/audit'),
   applyFix: (id: string, ids: string[]) =>
     call<{ written: string[]; findingIds: string[] }>(`/api/projects/${id}/fix/apply`, 'POST', {
       ids,
