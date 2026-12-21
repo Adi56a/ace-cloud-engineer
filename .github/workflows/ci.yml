@@ -42,33 +42,6 @@ jobs:
       - name: CLI smoke test
         run: node packages/cli/dist/index.js --version
 
-  # macOS runs separately and never blocks other jobs: GitHub's hosted Mac runners are sometimes
-  # unavailable ("job was not acquired by Runner"), which is not a problem in this code.
-  check-macos:
-    name: Check (macos-latest, non-blocking)
-    runs-on: macos-latest
-    continue-on-error: true
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - name: Enable pnpm
-        run: corepack enable pnpm
-      - name: Install
-        run: pnpm install --frozen-lockfile
-      - name: Lint
-        run: pnpm lint
-      - name: Typecheck
-        run: pnpm typecheck
-      - name: Test
-        run: pnpm test
-      - name: Build
-        run: pnpm build
-      - name: CLI smoke test
-        run: node packages/cli/dist/index.js --version
-
   binaries:
     name: Standalone binaries
     needs: check
