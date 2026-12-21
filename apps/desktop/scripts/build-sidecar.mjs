@@ -1,5 +1,6 @@
 // Compiles the ACE engine (packages/cli) into a standalone binary that Tauri bundles as a sidecar.
 // Tauri expects the file name `ace-<rust target triple>[.exe]` in src-tauri/binaries.
+// For `universal-apple-darwin` both macOS binaries are built and joined with `lipo`.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -19,24 +20,36 @@ const BUN_TARGETS = {
   'x86_64-apple-darwin': 'bun-darwin-x64',
   'aarch64-apple-darwin': 'bun-darwin-arm64',
 };
-const bunTarget = BUN_TARGETS[triple];
-if (!bunTarget) throw new Error(`Unsupported target: ${triple}`);
 
 const outDir = join(here, '../src-tauri/binaries');
 mkdirSync(outDir, { recursive: true });
-const outfile = join(outDir, `ace-${triple}${triple.includes('windows') ? '.exe' : ''}`);
 const bun = process.env.BUN ?? 'bun';
-execFileSync(
-  bun,
-  [
-    'build',
-    '--compile',
-    '--minify',
-    `--target=${bunTarget}`,
-    join(repo, 'packages/cli/dist/index.js'),
-    '--outfile',
-    outfile,
-  ],
-  { stdio: 'inherit', shell: process.platform === 'win32' && !process.env.BUN },
-);
-console.log(`Sidecar ready: ${outfile}`);
+
+function compile(target) {
+  const bunTarget = BUN_TARGETS[target];
+  if (!bunTarget) throw new Error(`Unsupported target: ${target}`);
+  const outfile = join(outDir, `ace-${target}${target.includes('windows') ? '.exe' : ''}`);
+  execFileSync(
+    bun,
+    [
+      'build',
+      '--compile',
+      '--minify',
+      `--target=${bunTarget}`,
+      join(repo, 'packages/cli/dist/index.js'),
+      '--outfile',
+      outfile,
+    ],
+    { stdio: 'inherit', shell: process.platform === 'win32' && !process.env.BUN },
+  );
+  return outfile;
+}
+
+if (triple === 'universal-apple-darwin') {
+  const parts = ['aarch64-apple-darwin', 'x86_64-apple-darwin'].map(compile);
+  const outfile = join(outDir, 'ace-universal-apple-darwin');
+  execFileSync('lipo', ['-create', '-output', outfile, ...parts], { stdio: 'inherit' });
+  console.log(`Sidecar ready: ${outfile}`);
+} else {
+  console.log(`Sidecar ready: ${compile(triple)}`);
+}
