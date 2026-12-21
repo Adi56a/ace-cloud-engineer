@@ -148,7 +148,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      max-parallel: 15
+      max-parallel: 8
       matrix:
         app: ${{ fromJSON(needs.corpus-list.outputs.apps) }}
     steps:
@@ -171,7 +171,13 @@ jobs:
           echo "APP_HEALTH=$(jq -r .service.health /tmp/plan.json)" >> "$GITHUB_ENV"
           grep -E '^(FROM|RUN|CMD)' /tmp/app/Dockerfile
       - name: Build the generated container
-        run: docker build --provenance=false -t ace-ci /tmp/app || { echo "::warning::build failed, retrying once"; sleep 20; docker build --provenance=false -t ace-ci /tmp/app; }
+        run: |
+          for attempt in 1 2 3; do
+            docker build --provenance=false -t ace-ci /tmp/app 2>&1 | tee /tmp/build.log && exit 0
+            echo "::warning::build attempt $attempt failed: $(grep -iE 'error|ERR!' /tmp/build.log | tail -3 | tr '\n' ' ')"
+            sleep $((attempt * 30))
+          done
+          exit 1
       - name: Run it and check health and home page
         run: |
           docker run -d --name app -p 18080:$APP_PORT -e APP_VERSION=ci ace-ci
