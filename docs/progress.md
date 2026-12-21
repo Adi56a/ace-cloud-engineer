@@ -170,7 +170,9 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 **Deploy records (2026-12-22):** the generated `ace-deploy.yml` writes a JSON record per deploy (commit, actor, image, previous image, URL, health, rolled back, plan hash). It is shown on the run page and kept 90 days as an artifact. The real-AWS E2E test runs that exact script. Also fixed: the generated workflow now turns off the OpenTofu wrapper, which could corrupt `tofu output` values.
 
-**Still to test:** the generated `ace-deploy.yml` running from a user's own repo (the E2E test runs the same commands); the 30-app corpus deploy eval.
+**Generated workflow run as written (2026-12-22): passed.** `evals/run-workflow.py` executes every `run:` step of the generated `ace-deploy.yml` with GitHub's rules for `if:` conditions, step outcomes and `$GITHUB_ENV`. The E2E test runs it against real AWS: build, push, secrets, remember image, deploy, health, rollback rule (correctly skipped), deploy record (`health: success`). `uses:` steps are the same actions the E2E job already ran. Cost $0, and everything is deleted afterwards.
+
+**Still to test:** the 30-app corpus deploy eval; a deploy from a separate user repository (needs a second repo; the same file is now proven step by step).
 
 ## Development Notes
 
