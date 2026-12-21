@@ -172,7 +172,9 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 **Generated workflow run as written (2026-12-22): passed.** `evals/run-workflow.py` executes every `run:` step of the generated `ace-deploy.yml` with GitHub's rules for `if:` conditions, step outcomes and `$GITHUB_ENV`. The E2E test runs it against real AWS: build, push, secrets, remember image, deploy, health, rollback rule (correctly skipped), deploy record (`health: success`). `uses:` steps are the same actions the E2E job already ran. Cost $0, and everything is deleted afterwards.
 
-**Still to test:** the 30-app corpus deploy eval; a deploy from a separate user repository (needs a second repo; the same file is now proven step by step).
+**30-app deploy corpus (2026-12-22):** `evals/apps/` holds 30 real apps (Node: plain CJS/ESM, Express ×5 incl. pnpm/yarn/TypeScript/static, Fastify, Koa, Hono; Next.js: app router, pages router, src dir, standalone, pnpm, API-only; Python: FastAPI ×5 layouts, Flask ×3, stdlib), generated reproducibly by `evals/make-corpus.py`. Every app is planned in unit tests (no blockers, health route found). In CI, each one is shipped with `ace ship --write`, its generated container is built and started, and the health route and home page are checked. Four real ACE bugs were found and fixed: router-mounted health routes (`app.use('/api', router)`), FastAPI apps inside a package (`app.main:app`), build failures hidden by `|| true`, and `pnpm start` in a runtime image without pnpm. Every app has passed. Some runs see network or Docker flakes with 30 parallel builds, so builds retry with backoff.
+
+**Still to test:** a deploy from a separate user repository (needs a second repo; the same file is now proven step by step).
 
 ## Development Notes
 

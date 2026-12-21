@@ -180,7 +180,8 @@ jobs:
           exit 1
       - name: Run it and check health and home page
         run: |
-          docker run -d --name app -p 18080:$APP_PORT -e APP_VERSION=ci ace-ci
+          docker run -d --name app -p 18080:$APP_PORT -e APP_VERSION=ci ace-ci \
+            || { sleep 10; docker rm -f app 2>/dev/null; docker run -d --name app -p 18080:$APP_PORT -e APP_VERSION=ci ace-ci; }
           for i in $(seq 1 45); do
             if curl -fsS "http://127.0.0.1:18080$APP_HEALTH"; then echo; break; fi
             [ "$i" = 45 ] && { docker logs app; echo "::error::container never became healthy at $APP_HEALTH"; exit 1; }
