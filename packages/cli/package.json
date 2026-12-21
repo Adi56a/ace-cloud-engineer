@@ -1,0 +1,21 @@
+{
+  "name": "@ace/cli",
+  "version": "0.0.0",
+  "description": "AI Cloud Engineer command-line tool",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "ace": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@ace/engine": "workspace:*"
+  }
+}
