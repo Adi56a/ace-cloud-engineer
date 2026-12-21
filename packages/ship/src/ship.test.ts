@@ -12,10 +12,10 @@ describe('ship planner', () => {
     const p = await plan('next-clean');
     expect(p.blockers).toEqual([]);
     expect(p.service.stack).toBe('nextjs');
-    const running = p.resources.filter((r) => r.keepsRunning);
-    expect(running.map((r) => r.aws)).toEqual(['App Runner']);
-    expect(p.monthly.min).toBeGreaterThan(4);
-    expect(p.monthly.min).toBeLessThan(7);
+    expect(p.resources.filter((r) => r.keepsRunning)).toEqual([]);
+    expect(p.resources.map((r) => r.aws)).toContain('Lambda');
+    expect(p.monthly.min).toBe(0);
+    expect(p.monthly.max).toBeLessThan(15);
     expect(p.planHash).toMatch(/^[a-f0-9]{64}$/);
   });
   it('is deterministic and the hash changes with the plan', async () => {
@@ -23,7 +23,7 @@ describe('ship planner', () => {
     expect((await plan('next-clean')).planHash).toBe(a.planHash);
     const b = planShip(await detectApp(await loadWorkspace(corpus('next-clean'))), {
       appName: 'next-clean',
-      maxInstances: 3,
+      region: 'eu-west-1',
     });
     expect(b.planHash).not.toBe(a.planHash);
   });

@@ -30,7 +30,6 @@ Usage:
       --repo <owner/name>   GitHub repository (default: the origin remote)
       --region <r>          AWS region (default us-east-1)
       --name <app>          App name used for AWS resources
-      --max-instances <n>   Upper bound on running instances (caps the bill, default 2)
       --json                Print the plan as JSON
   ace requests [list]       Action requests waiting for your approval
   ace requests create <type> --target <name> [--env preview|production] [--param k=v]
@@ -75,7 +74,6 @@ async function main(argv: string[]): Promise<number> {
       region: { type: 'string' },
       name: { type: 'string' },
       json: { type: 'boolean' },
-      'max-instances': { type: 'string' },
     },
   });
   const [command, arg] = positionals;
@@ -131,7 +129,6 @@ async function main(argv: string[]): Promise<number> {
         region: values.region,
         name: values.name,
         json: values.json,
-        maxInstances: values['max-instances'] ? Number(values['max-instances']) : undefined,
       });
     case 'requests':
       return cmdRequests(arg, positionals[2], values);

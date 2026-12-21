@@ -145,7 +145,7 @@ resource "aws_iam_policy" "boundary" {
         Sid    = "AppServices"
         Effect = "Allow"
         Action = [
-          "apprunner:*", "ecr:*", "s3:*", "cloudfront:*", "logs:*", "cloudwatch:*",
+          "lambda:*", "ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath", "kms:Decrypt", "ecr:*", "s3:*", "cloudfront:*", "logs:*", "cloudwatch:*",
           "secretsmanager:*", "sns:*", "acm:*", "iam:PassRole", "iam:GetRole",
           "iam:CreateServiceLinkedRole", "sts:GetCallerIdentity",
         ]
@@ -164,10 +164,10 @@ resource "aws_iam_policy" "boundary" {
         Resource = "*"
       },
       {
-        Sid       = "ProtectStateBucket"
-        Effect    = "Deny"
-        Action    = ["s3:DeleteBucket", "s3:PutBucketPolicy", "s3:DeleteBucketPolicy", "s3:PutBucketVersioning"]
-        Resource  = aws_s3_bucket.state.arn
+        Sid      = "ProtectStateBucket"
+        Effect   = "Deny"
+        Action   = ["s3:DeleteBucket", "s3:PutBucketPolicy", "s3:DeleteBucketPolicy", "s3:PutBucketVersioning"]
+        Resource = aws_s3_bucket.state.arn
       },
     ]
   })

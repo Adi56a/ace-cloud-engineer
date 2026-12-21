@@ -25,11 +25,9 @@ export interface ShipPlan {
     port: number;
     health: string;
     healthDetected: boolean;
-    cpu: string;
-    memory: string;
-    maxInstances: number;
+    memory: number;
   };
-  /** Env vars that look secret: created as Secrets Manager entries by the user, values never seen by ACE. */
+  /** Env vars that look secret: stored by the user in SSM Parameter Store, values never seen by ACE. */
   secrets: string[];
   env: string[];
   resources: PlannedResource[];
@@ -42,7 +40,6 @@ export interface ShipPlan {
 export interface PlanOptions {
   appName?: string | undefined;
   region?: string | undefined;
-  maxInstances?: number | undefined;
 }
 
 const SUPPORTED = new Set(['nextjs', 'node', 'fastapi', 'python']);
@@ -92,7 +89,7 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
   const health = s?.health ?? '/';
   if (s && !s.health)
     warnings.push(
-      'No health-check route found; App Runner will check "/". Run `ace fix` to add one.',
+      'No health-check route found; the Lambda readiness check will use "/". Run `ace fix` to add one.',
     );
   if (s?.databases.length) {
     warnings.push(
@@ -105,13 +102,12 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
   const env = s?.env ?? [];
   const secrets = env.filter((e) => e.secret).map((e) => e.name);
   const plain = env.filter((e) => !e.secret && !e.public).map((e) => e.name);
-  const maxInstances = Math.min(Math.max(opts.maxInstances ?? 2, 1), 10);
   const memGb = 1;
-  const vcpu = 0.5;
-  const H = PRICES.hoursPerMonth;
-  const idle = PRICES.appRunner.memoryGbHour * memGb * H;
-  const busy =
-    maxInstances * (PRICES.appRunner.memoryGbHour * memGb + PRICES.appRunner.vcpuHour * vcpu) * H;
+  const L = PRICES.lambda;
+  /** Monthly Lambda bill for a request volume at ~200 ms each, after the always-free tier. */
+  const lambdaCost = (requests: number) =>
+    Math.max(0, requests * 0.2 * memGb - L.freeGbSeconds) * L.gbSecond +
+    (Math.max(0, requests - L.freeRequests) / 1_000_000) * L.perMillionRequests;
 
   const resources: PlannedResource[] = [
     {
@@ -142,13 +138,13 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
       note: '500 MB free for 12 months on new accounts.',
     },
     {
-      name: `App service (0.5 vCPU, 1 GB, 1–${maxInstances} instances)`,
-      aws: 'App Runner',
+      name: 'App (1 GB memory, pay per request)',
+      aws: 'Lambda',
       module: 'aws-starter',
-      purpose: 'Runs your app on a public HTTPS URL with automatic scaling.',
-      keepsRunning: true,
-      monthlyUsd: { min: round2(idle), max: round2(busy) },
-      note: 'Bills every hour it exists, even with no visitors. Min = idle; max = all instances busy all month.',
+      purpose: 'Runs your app on a public HTTPS URL. Sleeps when nobody visits.',
+      keepsRunning: false,
+      monthlyUsd: { min: 0, max: round2(lambdaCost(3_000_000)) },
+      note: 'Costs $0 when idle. Free for 1M requests/month; max shown = 3M requests/month at ~200 ms each.',
     },
     {
       name: 'Logs',
@@ -163,14 +159,12 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
   if (secrets.length) {
     resources.push({
       name: `${secrets.length} secret(s)`,
-      aws: 'Secrets Manager',
+      aws: 'SSM Parameter Store',
       module: 'aws-starter',
-      purpose: `Holds ${secrets.join(', ')}. You enter the values; ACE never sees them.`,
+      purpose: `Holds ${secrets.join(', ')} encrypted. You enter the values; ACE never sees them.`,
       keepsRunning: false,
-      monthlyUsd: {
-        min: round2(secrets.length * PRICES.secretsManager.perSecretMonth),
-        max: round2(secrets.length * PRICES.secretsManager.perSecretMonth),
-      },
+      monthlyUsd: { min: 0, max: 0 },
+      note: 'Standard parameters are free.',
     });
   }
   const monthly = {
@@ -190,9 +184,7 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
       port,
       health,
       healthDetected: Boolean(s?.health),
-      cpu: '512',
-      memory: '1024',
-      maxInstances,
+      memory: 1024,
     },
     secrets,
     env: plain,

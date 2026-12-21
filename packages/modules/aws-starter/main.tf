@@ -1,5 +1,6 @@
-# ACE aws-starter: runs one containerized service on AWS App Runner.
-# KEEPS RUNNING AND BILLING while it exists (~$5/month idle at 0.5 vCPU / 1 GB, 1 instance).
+# ACE aws-starter: runs one containerized web app on AWS Lambda behind a public HTTPS function URL.
+# Costs nothing while idle: billed per request (AWS always-free tier: 1M requests and 400,000 GB-seconds
+# per month). The container includes the AWS Lambda Web Adapter, so a normal HTTP server works unchanged.
 # No database, NAT gateway or load balancer is created (those are the expensive parts).
 
 terraform {
@@ -11,7 +12,7 @@ terraform {
 
 variable "app_name" { type = string }
 variable "image" {
-  description = "Full ECR image URI with an immutable tag (from the deploy workflow)."
+  description = "Private ECR image URI (same account and region) with an immutable tag."
   type        = string
 }
 variable "port" {
@@ -22,119 +23,100 @@ variable "health_path" {
   type    = string
   default = "/"
 }
-variable "cpu" {
-  type    = string
-  default = "512" # 0.5 vCPU
-}
 variable "memory" {
-  type    = string
-  default = "1024" # 1 GB
-}
-variable "max_instances" {
-  description = "Upper bound on instances: caps the bill under traffic spikes."
+  description = "MB of memory (CPU scales with it). 1024 is a good default for web apps."
   type        = number
-  default     = 2
-  validation {
-    condition     = var.max_instances >= 1 && var.max_instances <= 10
-    error_message = "max_instances must be 1-10."
-  }
+  default     = 1024
+}
+variable "timeout" {
+  description = "Seconds per request before Lambda stops it."
+  type        = number
+  default     = 30
+}
+variable "reserved_concurrency" {
+  description = "Hard cap on parallel instances (caps the bill). null = account default. New accounts cannot reserve."
+  type        = number
+  default     = null
 }
 variable "env" {
   description = "Plain (non-secret) environment variables."
   type        = map(string)
   default     = {}
 }
-variable "secrets" {
-  description = "Env var name -> Secrets Manager secret ARN. Values never pass through ACE."
+variable "secret_env" {
+  description = "Secret environment variables, read from SSM Parameter Store by the deploy workflow."
   type        = map(string)
   default     = {}
+  sensitive   = true
 }
 
 locals {
   prefix = "ace-${var.app_name}"
-  # Public images (public.ecr.aws/...) need no registry access role; used for smoke tests.
-  public_image = startswith(var.image, "public.ecr.aws/")
   tags   = { "managed-by" = "ace", "ace-app" = var.app_name }
 }
 
-resource "aws_iam_role" "access" {
-  name = "${local.prefix}-ecr-access"
+resource "aws_iam_role" "exec" {
+  name = "${local.prefix}-exec"
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Principal = { Service = "build.apprunner.amazonaws.com" }, Action = "sts:AssumeRole" }]
+    Statement = [{ Effect = "Allow", Principal = { Service = "lambda.amazonaws.com" }, Action = "sts:AssumeRole" }]
   })
   tags = local.tags
 }
 
-resource "aws_iam_role_policy_attachment" "access" {
-  role       = aws_iam_role.access.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSAppRunnerServicePolicyForECRAccess"
+resource "aws_iam_role_policy_attachment" "logs" {
+  role       = aws_iam_role.exec.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
-resource "aws_iam_role" "instance" {
-  name = "${local.prefix}-instance"
-  assume_role_policy = jsonencode({
-    Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Principal = { Service = "tasks.apprunner.amazonaws.com" }, Action = "sts:AssumeRole" }]
-  })
-  tags = local.tags
+resource "aws_cloudwatch_log_group" "app" {
+  name              = "/aws/lambda/${local.prefix}"
+  retention_in_days = 7 # keeps log storage cost near zero
+  tags              = local.tags
 }
 
-resource "aws_iam_role_policy" "instance_secrets" {
-  count = length(var.secrets) > 0 ? 1 : 0
-  name  = "read-app-secrets"
-  role  = aws_iam_role.instance.id
-  policy = jsonencode({
-    Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = values(var.secrets) }]
-  })
-}
+resource "aws_lambda_function" "app" {
+  function_name                  = local.prefix
+  role                           = aws_iam_role.exec.arn
+  package_type                   = "Image"
+  image_uri                      = var.image
+  architectures                  = ["x86_64"]
+  memory_size                    = var.memory
+  timeout                        = var.timeout
+  reserved_concurrent_executions = var.reserved_concurrency == null ? -1 : var.reserved_concurrency
 
-resource "aws_apprunner_auto_scaling_configuration_version" "this" {
-  auto_scaling_configuration_name = local.prefix
-  min_size                        = 1
-  max_size                        = var.max_instances
-  max_concurrency                 = 100
-  tags                            = local.tags
-}
-
-resource "aws_apprunner_service" "this" {
-  service_name                   = local.prefix
-  auto_scaling_configuration_arn = aws_apprunner_auto_scaling_configuration_version.this.arn
-
-  source_configuration {
-    auto_deployments_enabled = false
-    dynamic "authentication_configuration" {
-      for_each = local.public_image ? [] : [1]
-      content { access_role_arn = aws_iam_role.access.arn }
-    }
-    image_repository {
-      image_identifier      = var.image
-      image_repository_type = local.public_image ? "ECR_PUBLIC" : "ECR"
-      image_configuration {
-        port                          = tostring(var.port)
-        runtime_environment_variables = var.env
-        runtime_environment_secrets   = var.secrets
-      }
-    }
+  environment {
+    variables = merge(var.env, nonsensitive(var.secret_env), {
+      PORT                         = tostring(var.port)
+      AWS_LWA_PORT                 = tostring(var.port)
+      AWS_LWA_READINESS_CHECK_PATH = var.health_path
+    })
   }
 
-  instance_configuration {
-    cpu               = var.cpu
-    memory            = var.memory
-    instance_role_arn = aws_iam_role.instance.arn
-  }
-
-  health_check_configuration {
-    protocol            = "HTTP"
-    path                = var.health_path
-    interval            = 10
-    healthy_threshold   = 1
-    unhealthy_threshold = 5
-  }
-
-  tags = local.tags
+  depends_on = [aws_cloudwatch_log_group.app, aws_iam_role_policy_attachment.logs]
+  tags       = local.tags
 }
 
-output "url" { value = "https://${aws_apprunner_service.this.service_url}" }
-output "service_arn" { value = aws_apprunner_service.this.arn }
+resource "aws_lambda_function_url" "app" {
+  function_name      = aws_lambda_function.app.function_name
+  authorization_type = "NONE"
+}
+
+# Public function URLs need both permissions (InvokeFunctionUrl, and InvokeFunction via the URL only).
+resource "aws_lambda_permission" "url" {
+  statement_id           = "AllowPublicFunctionUrl"
+  action                 = "lambda:InvokeFunctionUrl"
+  function_name          = aws_lambda_function.app.function_name
+  principal              = "*"
+  function_url_auth_type = "NONE"
+}
+
+resource "aws_lambda_permission" "invoke" {
+  statement_id  = "AllowInvokeViaFunctionUrl"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.app.function_name
+  principal     = "*"
+}
+
+output "url" { value = trimsuffix(aws_lambda_function_url.app.function_url, "/") }
+output "function_name" { value = aws_lambda_function.app.function_name }

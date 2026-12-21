@@ -119,7 +119,7 @@
 │ Notifications · Billing · Web/PWA UI       │   └────────────┬──────────────┘
 └──────────────▲─────────────────────────────┘                ▼
                │ heartbeats, alerts, summaries   ┌──────── USER'S AWS ACCOUNT ───────┐
-               └─────────────────────────────────┤ App: App Runner/ECS, RDS, S3+CF   │
+               └─────────────────────────────────┤ App: Lambda/ECS    , RDS, S3+CF   │
                                                  │ Secrets Manager                   │
                                                  │ ACE Runner: EventBridge + Lambda  │
                                                  └───────────────────────────────────┘
@@ -221,11 +221,11 @@ Incident      { id, appId, startedAt, signals[], suspectedDeploy?, diagnosis, ac
 
 ## 8. Infrastructure Tiers (Cost-Sane Defaults)
 
-| Tier                  | For                  | Services                                                                                                                   | Est. AWS cost |
-| --------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| **starter** (default) | MVPs, early startups | App Runner; RDS Postgres `db.t4g.micro` single-AZ or keep existing Supabase/Neon; S3+CloudFront for static; no NAT gateway | ~$15–30/mo    |
-| **standard**          | Paying customers     | ECS Fargate + ALB, RDS with PITR, private subnets + VPC endpoints, basic WAF                                               | ~$60–150/mo   |
-| **resilient**         | Revenue-critical     | Multi-AZ RDS, ≥2 tasks across AZs, autoscaling, NAT per AZ                                                                 | $200+/mo      |
+| Tier                  | For                  | Services                                                                                                                                                    | Est. AWS cost                        |
+| --------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| **starter** (default) | MVPs, early startups | AWS Lambda (container + Web Adapter + function URL; App Runner is closed to new AWS accounts); keep existing Supabase/Neon; SSM for secrets; no NAT gateway | $0 idle, free tier covers small apps |
+| **standard**          | Paying customers     | ECS Fargate + ALB, RDS with PITR, private subnets + VPC endpoints, basic WAF                                                                                | ~$60–150/mo                          |
+| **resilient**         | Revenue-critical     | Multi-AZ RDS, ≥2 tasks across AZs, autoscaling, NAT per AZ                                                                                                  | $200+/mo                             |
 
 ---
 

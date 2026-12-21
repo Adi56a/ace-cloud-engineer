@@ -13,7 +13,6 @@ export interface ShipFlags {
   region?: string | undefined;
   name?: string | undefined;
   json?: boolean | undefined;
-  maxInstances?: number | undefined;
 }
 
 const out = (s = '') => process.stdout.write(`${s}\n`);
@@ -40,7 +39,7 @@ export function renderPlan(plan: ShipPlan): string {
   L.push(
     `  Estimated total: ${usd(plan.monthly.min)}–${usd(plan.monthly.max)} per month (estimate; your AWS bill is the source of truth)`,
   );
-  L.push('  Stop all running costs any time: tofu -chdir=infra/app destroy');
+  L.push('  Delete the app any time: tofu -chdir=infra/app destroy');
   for (const w of plan.warnings) L.push(`  ! ${w}`);
   for (const b of plan.blockers) L.push(`  x ${b}`);
   if (plan.secrets.length) {
@@ -60,7 +59,6 @@ export async function cmdShip(path: string, flags: ShipFlags): Promise<number> {
   const plan = planShip(app, {
     appName: flags.name,
     region: flags.region,
-    maxInstances: flags.maxInstances,
   });
   if (flags.json) {
     out(JSON.stringify(plan, null, 2));
@@ -115,6 +113,6 @@ Still nothing exists in AWS. To go live (you run these, with your own AWS login)
   2. In GitHub > Settings > Secrets and variables > Actions > Variables, add the 3 outputs:
      ACE_ROLE_ARN, ACE_STATE_BUCKET, ACE_ECR_URL
   3. Commit and push to main. The workflow builds, deploys, checks health and rolls back on failure.
-     From then on App Runner bills about ${usd(plan.monthly.min)}/month until you run: tofu -chdir=infra/app destroy`);
+     Lambda costs $0 while idle; you pay only beyond the free tier. Remove: tofu -chdir=infra/app destroy`);
   return 0;
 }

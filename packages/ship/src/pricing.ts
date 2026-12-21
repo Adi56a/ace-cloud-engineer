@@ -4,12 +4,15 @@
  */
 export const PRICES = {
   hoursPerMonth: 730,
-  appRunner: {
-    /** Provisioned (idle) memory, per GB-hour. Billed whenever the service exists and is not paused. */
-    memoryGbHour: 0.007,
-    /** Active vCPU, per vCPU-hour (only while handling requests). */
-    vcpuHour: 0.064,
+  lambda: {
+    /** x86, per GB-second of run time. */
+    gbSecond: 0.0000166667,
+    perMillionRequests: 0.2,
+    /** Always-free tier, every month (not only the first 12 months). */
+    freeGbSeconds: 400_000,
+    freeRequests: 1_000_000,
   },
+  ssm: { standardParameter: 0 },
   ecr: { storageGbMonth: 0.1, freeGbMonth12mo: 0.5 },
   s3: { storageGbMonth: 0.023 },
   secretsManager: { perSecretMonth: 0.4 },

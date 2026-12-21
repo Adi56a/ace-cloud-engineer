@@ -150,11 +150,17 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 **Known limitations:** on Windows the key file's `600` mode is not enforced by NTFS (it sits in the per-user AppData folder). The audit log detects tampering but cannot prevent someone with file access from deleting the whole file; copies in `.ace/deploys/` and CI logs (part 2) cover that.
 
-**AWS cost rule (founder decision):** before anything is created in AWS, list every resource, whether it runs 24/7, its monthly cost and how to delete it. `ace ship` prints exactly this table. Starter tier: ~$5.50/month while the app exists (App Runner idle memory); the rest is storage costing cents. `tofu -chdir=infra/app destroy` stops all running costs.
+**AWS cost rule (founder decision):** before anything is created in AWS, list every resource, whether it runs 24/7, its monthly cost and how to delete it. `ace ship` prints exactly this table. Starter tier: $0 while idle on Lambda; the rest is storage costing cents. `tofu -chdir=infra/app destroy` stops all running costs.
 
 **First real AWS test (2026-12-21):** `aws-bootstrap` applied cleanly in the founder's account (13 resources: OIDC, bounded deploy role, state bucket, ECR; storage only, ~$0). A $0.01 zero-spend budget alert was created. **`aws-starter` failed: AWS no longer lets new accounts create App Runner services** ("Account can't create new App Runner services"). The 4 partly created pieces were destroyed; no compute exists.
 
-**Decision needed / next:** replace App Runner in the starter tier. Recommended: **AWS Lambda (container image + Lambda Web Adapter + function URL)** — no cost when idle, 1M requests/month free, scales to zero. ECS Express Mode needs a load balancer (~$16+/month idle), too expensive for the zero-budget target.
+**Decision (2026-12-21): the starter tier runs on AWS Lambda** (container image + Lambda Web Adapter + public function URL). $0 while idle; always-free tier covers 1M requests and 400,000 GB-seconds per month. Secrets move from Secrets Manager ($0.40 each) to SSM Parameter Store (free).
+
+**Second AWS test (2026-12-21): passed.** A test image was assembled and pushed to ECR without Docker, deployed with the new `aws-starter` module (7 resources), and answered `200` on its public HTTPS URL. Then the app and image were deleted. Spent: $0.00.
+
+**Left in the founder's account (all idle, ~$0):** `ace-acetest` bootstrap (deploy role, state bucket, empty ECR repo, OIDC link) and the `ace-zero-spend` alert. Test workspace: `D:\Production-Grade\web-apps\_ace-aws-test`.
+
+**Next:** run the full GitHub Actions pipeline (`ace-deploy.yml`: Docker build with Web Adapter → ECR → Lambda → health check → rollback) on a real sample app.
 
 ## Development Notes
 
