@@ -158,7 +158,7 @@ jobs:
           echo "APP_PORT=$PORT" >> "$GITHUB_ENV"
       - name: Build and run the container (no AWS)
         run: |
-          docker build --provenance=false -t ace-ci /tmp/app
+          docker build --provenance=false -t ace-ci /tmp/app || { echo "::warning::build failed, retrying once"; sleep 20; docker build --provenance=false -t ace-ci /tmp/app; }
           docker run -d --name app -p 18080:$APP_PORT -e APP_VERSION=ci ace-ci
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:18080/api/health; then echo; break; fi
