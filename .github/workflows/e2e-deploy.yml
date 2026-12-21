@@ -97,5 +97,6 @@ jobs:
           for tag in "${IMAGE_V1##*:}" "${IMAGE_V2##*:}"; do
             [ -n "$tag" ] && aws ecr batch-delete-image --repository-name ace-acetest --image-ids imageTag="$tag" >/dev/null || true
           done
+          aws logs delete-log-group --log-group-name /aws/lambda/ace-acetest 2>/dev/null || true
           echo "Remaining Lambda functions:"; aws lambda list-functions --query "Functions[?starts_with(FunctionName,'ace-')].FunctionName" --output text
           echo "Remaining images:"; aws ecr list-images --repository-name ace-acetest --query "length(imageIds)"
