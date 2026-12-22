@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { diagnose } from './diagnose.js';
+
+const t0 = Date.parse('2026-12-22T10:00:00Z');
+const line = (min: number, message: string) => ({ at: t0 + min * 60_000, message });
+
+describe('diagnose', () => {
+  it('finds a crash on start and links it to the deploy that caused it', () => {
+    const out = diagnose(
+      [
+        line(1, 'INIT_START Runtime Version: provided'),
+        line(2, 'Runtime exited with error: exit status 1'),
+        line(3, 'Runtime exited with error: exit status 1'),
+      ],
+      [
+        { at: '2026-12-22T09:00:00Z', image: 'old' },
+        { at: '2026-12-22T10:05:00Z', image: 'bad', health: 'failure' },
+      ],
+    );
+    expect(out[0]).toMatchObject({ id: 'crash-on-start', count: 2, severity: 'critical' });
+    expect(out[0]?.cause).toContain('code 1');
+    expect(out[0]?.likelyDeploy?.image).toBe('bad');
+  });
+
+  it.each([
+    ["Error: Cannot find module 'express'", 'missing-module', 'express'],
+    ["ModuleNotFoundError: No module named 'fastapi'", 'missing-module', 'fastapi'],
+    ['Error: environment variable DATABASE_URL is missing', 'missing-env', 'DATABASE_URL'],
+    ["KeyError: 'STRIPE_KEY'", 'missing-env', 'STRIPE_KEY'],
+    ['Task timed out after 30.03 seconds', 'timeout', '30.03'],
+    ['FATAL ERROR: Reached heap limit - JavaScript heap out of memory', 'out-of-memory', 'memory'],
+    ['Error: connect ECONNREFUSED 10.0.0.5:5432', 'database-unreachable', 'ECONNREFUSED'],
+    [
+      'AccessDeniedException: User is not authorized to perform: s3:GetObject',
+      'aws-permission',
+      's3:GetObject',
+    ],
+    ['Unhandled Promise Rejection: TypeError: x is undefined', 'unhandled-error', 'TypeError'],
+  ])('%s -> %s', (message, id, mentions) => {
+    const [d] = diagnose([line(0, message)]);
+    expect(d?.id).toBe(id);
+    expect(`${d?.cause} ${d?.fix}`).toContain(mentions);
+  });
+
+  it('returns nothing for healthy logs', () => {
+    expect(diagnose([line(0, 'listening on 8080'), line(1, 'GET /api/health 200')])).toEqual([]);
+  });
+});

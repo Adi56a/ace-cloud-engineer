@@ -2,6 +2,7 @@
 import { parseArgs } from 'node:util';
 import { ENGINE_VERSION } from '@ace/engine';
 import { cmdCheck, cmdDetect, cmdExplain, cmdFix } from './commands.js';
+import { cmdDiagnose } from './diagnose.js';
 import { cmdAudit, cmdRequests } from './safety.js';
 import { cmdShip } from './ship.js';
 
@@ -31,6 +32,10 @@ Usage:
       --region <r>          AWS region (default us-east-1)
       --name <app>          App name used for AWS resources
       --json                Print the plan as JSON
+  ace diagnose [path]       Read the deployed app's AWS logs and explain failures (read-only)
+      --since <hours>       How far back to look (default 24)
+      --name <app>          App name (default: from infra/app/main.tf)
+      --json                Print findings as JSON (exit 3 if a critical one is found)
   ace requests [list]       Action requests waiting for your approval
   ace requests create <type> --target <name> [--env preview|production] [--param k=v]
   ace requests approve <id> [--confirm <target>]   Sign with your local approval key
@@ -74,6 +79,7 @@ async function main(argv: string[]): Promise<number> {
       region: { type: 'string' },
       name: { type: 'string' },
       json: { type: 'boolean' },
+      since: { type: 'string' },
     },
   });
   const [command, arg] = positionals;
@@ -128,6 +134,13 @@ async function main(argv: string[]): Promise<number> {
         repo: values.repo,
         region: values.region,
         name: values.name,
+        json: values.json,
+      });
+    case 'diagnose':
+      return cmdDiagnose(path, {
+        name: values.name,
+        region: values.region,
+        since: values.since,
         json: values.json,
       });
     case 'requests':

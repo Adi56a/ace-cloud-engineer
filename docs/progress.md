@@ -180,6 +180,8 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 **Database option (DynamoDB).** When an app uses `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb` or `pynamodb`, `ace ship` adds a pay-per-request DynamoDB table (keys `pk`/`sk`, encrypted, $0 while idle, 25 GB always free), passes its name as `ACE_TABLE`, and lets only the app's own role read and write it. The deploy role's boundary allows only `ace-<app>-*` tables. Other databases (Postgres, MongoDB, Redis) still get a warning to keep the hosted database and add its URL as a secret. The E2E checks a visit counter in the real table, then destroys it.
 
+**Incident diagnosis, local (`ace diagnose`).** Reads `/aws/lambda/ace-<app>` logs through the AWS CLI (user's own login, read-only, free API), matches 8 failure patterns, explains cause and fix, and links each to the nearest deploy record in `.ace/deploys/`. Exit code 3 when a critical failure is found, `--json` for scripts and agents. The real-AWS E2E checks it finds the deliberately broken release.
+
 **Still to test:** a deploy from a separate user repository (needs a second repo; the same file is now proven step by step).
 
 ## Development Notes

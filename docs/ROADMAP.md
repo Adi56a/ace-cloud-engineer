@@ -97,7 +97,7 @@
 
 ## 6. Stage 3 — Ship to AWS (Weeks 18–27)
 
-> **Status (2026-12-21): safety foundation done; deployment code written** (`packages/ship`, `packages/modules`, `ace ship`). Not yet tested against real AWS. See `progress.md`.
+> **Status (2026-12-22): built and tested on real AWS.** Lambda tier (secrets, health check, automatic rollback, alerts, deploy records), static sites (S3 + CloudFront), DynamoDB database option, local approvals and audit log, 30-app deploy corpus in CI. Remaining for the proof gate: a deploy from a separate user repository and real users. App Runner was replaced by Lambda (new AWS accounts cannot create App Runner services). See `progress.md`.
 
 **Safety foundation first (weeks 18–20), no server:**
 
@@ -130,6 +130,8 @@ This is the **first stage with an ACE server**, hosted on free tiers (Neon Postg
 - `apps/web` (SPA/PWA on `packages/ui`): portfolio, approvals, incidents.
 
 **Build — operations (weeks 32–37):**
+
+> **Started early, local and $0 (2026-12-22):** `ace diagnose` reads the deployed app's Lambda logs with the user's own AWS login, recognises common failures (crash on start, missing package, missing setting, timeout, out of memory, database unreachable, AWS permission, unhandled errors), explains cause and fix, and links each to the deploy that caused it. No ACE server.
 
 - Runner: `observe` (metrics/log summaries with redaction), `cost`, `executor` (rollback, restart, scale-within-bounds, toggle flag, rotate secret).
 - Incident pipeline: alert ingestion, deploy correlation, heuristics, LLM structured diagnosis, actions, timeline, post-mortem draft.
