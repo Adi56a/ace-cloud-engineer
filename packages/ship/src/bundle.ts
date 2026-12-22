@@ -160,7 +160,7 @@ module "app" {
   health_path = ${q(plan.service.health)}
   memory      = ${plan.service.memory}
   secret_env  = var.secret_env
-  alert_email = var.alert_email
+  alert_email = var.alert_email${plan.service.database ? '\n  database    = true' : ''}
   env = {
 ${env}
   }

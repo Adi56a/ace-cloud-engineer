@@ -32,6 +32,8 @@ const JS_FRAMEWORKS: Record<string, string> = {
 
 const JS_DATABASES: Record<string, string> = {
   pg: 'postgres',
+  '@aws-sdk/client-dynamodb': 'dynamodb',
+  '@aws-sdk/lib-dynamodb': 'dynamodb',
   postgres: 'postgres',
   '@neondatabase/serverless': 'postgres',
   '@supabase/supabase-js': 'supabase',
@@ -206,6 +208,7 @@ async function detectPythonService(ws: Workspace, dir: string): Promise<Detected
   if (/pymongo|motor/.test(all)) databases.push('mongodb');
   if (/\bredis\b/.test(all)) databases.push('redis');
   if (/supabase/.test(all)) databases.push('supabase');
+  if (/pynamodb/.test(all)) databases.push('dynamodb');
 
   let pm: PackageManager = 'pip';
   if (ws.has(joinRel(dir, 'uv.lock'))) pm = 'uv';

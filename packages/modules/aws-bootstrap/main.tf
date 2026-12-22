@@ -166,6 +166,13 @@ resource "aws_iam_policy" "boundary" {
         Resource = "*"
       },
       {
+        # The app's own DynamoDB tables only (ace-<app>-*), when the app uses a database.
+        Sid      = "OnlyAceTables"
+        Effect   = "Allow"
+        Action   = "dynamodb:*"
+        Resource = "arn:aws:dynamodb:*:${data.aws_caller_identity.me.account_id}:table/${local.prefix}-*"
+      },
+      {
         Sid      = "OnlyAceRoles"
         Effect   = "Allow"
         Action   = ["iam:CreateRole", "iam:DeleteRole", "iam:AttachRolePolicy", "iam:DetachRolePolicy", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:TagRole", "iam:ListAttachedRolePolicies", "iam:ListRolePolicies", "iam:GetRolePolicy", "iam:ListInstanceProfilesForRole"]

@@ -30,6 +30,8 @@ export interface ShipPlan {
     staticDir?: string | undefined;
     /** Python ASGI app for uvicorn, e.g. "app.main:app" (FastAPI only). */
     asgiApp?: string | undefined;
+    /** DynamoDB table created for the app; its name reaches the app as ACE_TABLE. */
+    database?: 'dynamodb' | undefined;
   };
   /** Env vars that look secret: stored by the user in SSM Parameter Store, values never seen by ACE. */
   secrets: string[];
@@ -96,9 +98,11 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
     warnings.push(
       'No health-check route found; the Lambda readiness check will use "/". Run `ace fix` to add one.',
     );
-  if (s?.databases.length) {
+  const useDynamo = !isStatic && !!s?.databases.includes('dynamodb');
+  const otherDbs = (s?.databases ?? []).filter((d) => d !== 'dynamodb');
+  if (otherDbs.length) {
     warnings.push(
-      `Database detected (${s.databases.join(', ')}). The starter tier does not create one: keep your existing hosted database (Neon, Supabase, etc.) and add its URL as a secret.`,
+      `Database detected (${otherDbs.join(', ')}). The starter tier does not create one: keep your existing hosted database (Neon, Supabase, etc.) and add its URL as a secret.`,
     );
   }
   // Python images start with uvicorn (FastAPI) or main.py; only Node needs a start script.
@@ -178,6 +182,19 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
       monthlyUsd: { min: 0, max: 0.3 },
       note: '10 alarms and 1,000 emails/month are free; $0.10 per alarm-month beyond that.',
     },
+    ...(useDynamo
+      ? [
+          {
+            name: 'App database (table name in ACE_TABLE)',
+            aws: 'DynamoDB',
+            module: 'aws-starter' as const,
+            purpose: 'Pay-per-request table the app reads and writes; only the app can reach it.',
+            keepsRunning: false,
+            monthlyUsd: { min: 0, max: 0.25 },
+            note: '25 GB storage always free; then $1.25 per million writes and $0.25 per million reads.',
+          },
+        ]
+      : []),
   ];
   if (isStatic) {
     const keep = resources.filter((x) => x.module !== 'aws-starter');
@@ -234,6 +251,7 @@ export function planShip(app: DetectedApp, opts: PlanOptions = {}): ShipPlan {
       healthDetected: isStatic || Boolean(s?.health),
       memory: 1024,
       ...(isStatic ? { staticDir: 'dist' } : {}),
+      ...(useDynamo ? { database: 'dynamodb' as const } : {}),
       ...(stack === 'fastapi'
         ? { asgiApp: s?.start?.startsWith('uvicorn ') ? s.start.slice(8) : 'main:app' }
         : {}),

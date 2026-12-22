@@ -178,6 +178,8 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 **Static websites (tested on real AWS, 2026-12-22).** `ace ship` now handles Vite sites (React or plain JS) with no server: a private S3 bucket readable only by CloudFront, HTTPS, single-page-app route fallback, every build kept under `releases/<commit>` for 90 days, and rollback by copying the previous build back. No Dockerfile. Cost: $0 while idle (CloudFront free tier: 1 TB and 10M requests a month). The E2E job runs the generated `ace-deploy.yml` as written: release 1 live (home page and a client route), release 2 at the same address with the deploy record naming the previous release, then the generated rollback commands restore release 1, then everything is destroyed. CI builds both Vite samples and validates the static module.
 
+**Database option (DynamoDB).** When an app uses `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb` or `pynamodb`, `ace ship` adds a pay-per-request DynamoDB table (keys `pk`/`sk`, encrypted, $0 while idle, 25 GB always free), passes its name as `ACE_TABLE`, and lets only the app's own role read and write it. The deploy role's boundary allows only `ace-<app>-*` tables. Other databases (Postgres, MongoDB, Redis) still get a warning to keep the hosted database and add its URL as a secret. The E2E checks a visit counter in the real table, then destroys it.
+
 **Still to test:** a deploy from a separate user repository (needs a second repo; the same file is now proven step by step).
 
 ## Development Notes

@@ -21013,6 +21013,8 @@ var JS_FRAMEWORKS = {
 };
 var JS_DATABASES = {
   pg: "postgres",
+  "@aws-sdk/client-dynamodb": "dynamodb",
+  "@aws-sdk/lib-dynamodb": "dynamodb",
   postgres: "postgres",
   "@neondatabase/serverless": "postgres",
   "@supabase/supabase-js": "supabase",
@@ -21160,6 +21162,8 @@ ${pyproject}`.toLowerCase();
     databases.push("redis");
   if (/supabase/.test(all))
     databases.push("supabase");
+  if (/pynamodb/.test(all))
+    databases.push("dynamodb");
   let pm = "pip";
   if (ws.has(joinRel(dir, "uv.lock")))
     pm = "uv";

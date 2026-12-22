@@ -56,6 +56,7 @@ jobs:
           cp -r evals/apps/hello-node /tmp/app
           ACE_HOME=/tmp/acehome node packages/cli/dist/index.js ship /tmp/app --write --repo "$GITHUB_REPOSITORY" --name "$APP"
           grep -q 'github_repository_id' /tmp/app/infra/bootstrap/main.tf && echo "OIDC trust pinned to repo IDs"
+          grep -q 'database    = true' /tmp/app/infra/app/main.tf && echo "DynamoDB table planned (app uses @aws-sdk/client-dynamodb)"
       - uses: aws-actions/configure-aws-credentials@v5
         with:
           role-to-assume: ${{ env.ACE_ROLE_ARN }}
@@ -99,6 +100,9 @@ jobs:
           GOT=$(curl -fsS "$URL/api/secret-check")
           [ "$GOT" = "$SECRET_HASH" ] || { echo "::error::secret not delivered (got $GOT)"; exit 1; }
           echo "Secret delivered from SSM (hash prefix matches)"
+          A=$(curl -fsS "$URL/api/visits" | jq .visits); B=$(curl -fsS "$URL/api/visits" | jq .visits)
+          [ "$B" -eq $((A + 1)) ] || { echo "::error::database counter did not increase ($A then $B)"; exit 1; }
+          echo "DynamoDB works: visit counter $A -> $B"
 
       - name: Alerts exist (3 alarms wired to the alert topic)
         run: |
@@ -181,6 +185,7 @@ jobs:
           done
           sleep 10
           aws logs delete-log-group --log-group-name "/aws/lambda/ace-$APP" 2>/dev/null || true
+          echo "Remaining ACE tables:"; aws dynamodb list-tables --query "TableNames[?starts_with(@,'ace-')]" --output text
           echo "Remaining Lambda functions:"; aws lambda list-functions --query "Functions[?starts_with(FunctionName,'ace-')].FunctionName" --output text
           echo "Remaining images:"; aws ecr list-images --repository-name "ace-$APP" --query "length(imageIds)"
 

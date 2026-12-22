@@ -43,6 +43,46 @@ variable "env" {
   type        = map(string)
   default     = {}
 }
+variable "database" {
+  description = "Create a DynamoDB table for the app (pay per request: $0 while idle). Its name is passed as ACE_TABLE."
+  type        = bool
+  default     = false
+}
+
+resource "aws_dynamodb_table" "app" {
+  count        = var.database ? 1 : 0
+  name         = "${local.prefix}-data"
+  billing_mode = "PAY_PER_REQUEST" # no hourly charge; 25 GB storage always free
+  hash_key     = "pk"
+  range_key    = "sk"
+  attribute {
+    name = "pk"
+    type = "S"
+  }
+  attribute {
+    name = "sk"
+    type = "S"
+  }
+  server_side_encryption { enabled = true }
+  tags = local.tags
+}
+
+resource "aws_iam_role_policy" "data" {
+  count = var.database ? 1 : 0
+  name  = "app-table"
+  role  = aws_iam_role.exec.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query", "dynamodb:Scan", "dynamodb:BatchGetItem", "dynamodb:BatchWriteItem", "dynamodb:ConditionCheckItem", "dynamodb:TransactGetItems", "dynamodb:TransactWriteItems"]
+      Resource = [aws_dynamodb_table.app[0].arn, "${aws_dynamodb_table.app[0].arn}/index/*"]
+    }]
+  })
+}
+
+output "table_name" { value = var.database ? aws_dynamodb_table.app[0].name : "" }
+
 variable "secret_env" {
   description = "Secret environment variables, read from SSM Parameter Store by the deploy workflow."
   type        = map(string)
@@ -86,7 +126,7 @@ resource "aws_lambda_function" "app" {
   reserved_concurrent_executions = var.reserved_concurrency == null ? -1 : var.reserved_concurrency
 
   environment {
-    variables = merge(var.env, nonsensitive(var.secret_env), {
+    variables = merge(var.env, nonsensitive(var.secret_env), var.database ? { ACE_TABLE = aws_dynamodb_table.app[0].name } : {}, {
       PORT                         = tostring(var.port)
       AWS_LWA_PORT                 = tostring(var.port)
       AWS_LWA_READINESS_CHECK_PATH = var.health_path

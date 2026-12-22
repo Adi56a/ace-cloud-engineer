@@ -81,4 +81,16 @@ describe('deploy corpus (evals/apps)', () => {
     expect((await plan('fastapi-app-package')).service.asgiApp).toBe('app.main:app');
     expect((await plan('fastapi-basic')).service.asgiApp).toBe('main:app');
   });
+  it('creates a DynamoDB table only for apps that use it', async () => {
+    const withDb = await plan('hello-node');
+    expect(withDb.service.database).toBe('dynamodb');
+    expect(withDb.resources.some((r) => r.aws === 'DynamoDB')).toBe(true);
+    const main = bundleShip(withDb, { githubRepository: 'me/app' }).find(
+      (f) => f.path === 'infra/app/main.tf',
+    )?.after;
+    expect(main).toContain('database    = true');
+    const without = await plan('express-basic');
+    expect(without.service.database).toBeUndefined();
+    expect(without.resources.some((r) => r.aws === 'DynamoDB')).toBe(false);
+  });
 });
