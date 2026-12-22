@@ -185,7 +185,9 @@ jobs:
           done
           sleep 10
           aws logs delete-log-group --log-group-name "/aws/lambda/ace-$APP" 2>/dev/null || true
-          echo "Remaining ACE tables:"; aws dynamodb list-tables --query "TableNames[?starts_with(@,'ace-')]" --output text
+          # The deploy role may only touch this app's tables (not list all), so check ours by name.
+          if aws dynamodb describe-table --table-name "ace-$APP-data" >/dev/null 2>&1; then echo "::error::table ace-$APP-data still exists"; exit 1; fi
+          echo "Table ace-$APP-data deleted"
           echo "Remaining Lambda functions:"; aws lambda list-functions --query "Functions[?starts_with(FunctionName,'ace-')].FunctionName" --output text
           echo "Remaining images:"; aws ecr list-images --repository-name "ace-$APP" --query "length(imageIds)"
 
