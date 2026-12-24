@@ -58,3 +58,42 @@ export function runTool(
     );
   });
 }
+
+/** A problem to show the user as is, without a stack trace. */
+export class ToolError extends Error {}
+
+const INSTALL: Record<Tool, string> = {
+  aws: 'Get the AWS CLI: https://aws.amazon.com/cli/',
+  tofu: 'Get OpenTofu: https://opentofu.org/docs/intro/install/',
+  gh: 'Get the GitHub CLI: https://cli.github.com/',
+};
+
+/** Runs a tool and returns its output; throws a ToolError starting with `what` when it fails. */
+export async function must(
+  tool: Tool,
+  args: readonly string[],
+  what: string,
+  opts?: Parameters<typeof runTool>[2],
+): Promise<string> {
+  const r = await runTool(tool, args, opts);
+  if (r.missing) throw new ToolError(`"${tool}" is not installed. ${INSTALL[tool]}`);
+  if (!r.ok) throw new ToolError(`${what}\n${(r.stderr || r.stdout).trim().slice(-1500)}`);
+  return r.stdout.trim();
+}
+
+/** OpenTofu cannot read `aws login` sessions: hand it short-lived credentials, in memory only. */
+export async function awsEnv(): Promise<Record<string, string>> {
+  const cred = JSON.parse(
+    await must(
+      'aws',
+      ['configure', 'export-credentials', '--format', 'process'],
+      'Could not read your AWS login. Sign in first: aws login',
+    ),
+  ) as { AccessKeyId: string; SecretAccessKey: string; SessionToken?: string };
+  return {
+    AWS_ACCESS_KEY_ID: cred.AccessKeyId,
+    AWS_SECRET_ACCESS_KEY: cred.SecretAccessKey,
+    ...(cred.SessionToken ? { AWS_SESSION_TOKEN: cred.SessionToken } : {}),
+    TF_IN_AUTOMATION: '1',
+  };
+}

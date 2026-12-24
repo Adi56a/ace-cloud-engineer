@@ -42,7 +42,7 @@ export function renderPlan(plan: ShipPlan): string {
   L.push(
     `  Estimated total: ${usd(plan.monthly.min)}–${usd(plan.monthly.max)} per month (estimate; your AWS bill is the source of truth)`,
   );
-  L.push('  Delete the app any time: tofu -chdir=infra/app destroy');
+  L.push('  Delete the app any time: ace destroy');
   for (const w of plan.warnings) L.push(`  ! ${w}`);
   for (const b of plan.blockers) L.push(`  x ${b}`);
   if (plan.secrets.length) {
@@ -118,7 +118,7 @@ Still nothing exists in AWS. To go live (you run these, with your own AWS login)
   1. ace connect          (shows the one-time AWS and GitHub setup; ~$0, storage and IAM only)
   2. ace connect --yes    (does it)
   3. Commit and push to main. The workflow builds, deploys, checks health and rolls back on failure.
-     ${plan.service.stack === 'vite-static' ? 'The site costs $0 while idle (CloudFront free tier);' : 'Lambda costs $0 while idle;'} you pay only beyond the free tier. Remove: tofu -chdir=infra/app destroy`);
+     ${plan.service.stack === 'vite-static' ? 'The site costs $0 while idle (CloudFront free tier);' : 'Lambda costs $0 while idle;'} you pay only beyond the free tier. Remove: ace destroy`);
   return 0;
 }
 

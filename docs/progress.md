@@ -188,7 +188,9 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 **Separate user repository (real AWS, 2026-12-24).** A small Express app in its own private repository was shipped with `ace ship --write`, `ace connect --yes` and `git push`: first deploy live in 1 minute, release 2 updated in place, a broken release 3 was rolled back while release 2 kept serving, and `ace diagnose` named the missing package. Everything was deleted afterwards. It found a bug no other test could: on an app's very first deploy, OpenTofu's "no outputs" warning was read as the previous image and the deploy failed. Fixed. Diagnosis now lists a known cause before the crash it leads to.
 
-**Still to test:** real users with their own apps and AWS accounts; removing an app is still manual (the state bucket must be emptied by hand).
+**Removing an app (`ace destroy`, real AWS 2026-12-24).** Lists exactly what would be deleted, warns when a database or site files would be lost, and deletes only when the app name is typed (`--confirm <app>`). `--all` also removes the deploy role, registry, state bucket and GitHub variables; it empties only the state bucket ACE made for that exact app. It works from the app's own OpenTofu state, so nothing else in the account is touched, and the shared GitHub sign-in provider stays. Tested on the separate app with a database: preview, wrong name refused, app removal, full removal, and set up again after removal.
+
+**Still to test:** real users with their own apps and AWS accounts.
 
 ## Development Notes
 

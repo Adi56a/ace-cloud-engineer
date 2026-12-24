@@ -3,7 +3,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { sha256 } from '@ace/safety';
 import { runApproved } from './safety.js';
-import { runTool, type Tool } from './tools.js';
+import { awsEnv, must, runTool, ToolError } from './tools.js';
 
 export interface ConnectFlags {
   yes?: boolean | undefined;
@@ -13,27 +13,7 @@ const OIDC_HOST = 'token.actions.githubusercontent.com';
 const OIDC_ADDRESS = 'module.bootstrap.aws_iam_openid_connect_provider.github[0]';
 const PLAN_FILE = 'ace-connect.tfplan';
 
-class ConnectError extends Error {}
-
 const out = (s = '') => process.stdout.write(`${s}\n`);
-
-async function must(
-  tool: Tool,
-  args: readonly string[],
-  what: string,
-  opts?: Parameters<typeof runTool>[2],
-): Promise<string> {
-  const r = await runTool(tool, args, opts);
-  if (r.missing) throw new ConnectError(`"${tool}" is not installed. ${INSTALL[tool]}`);
-  if (!r.ok) throw new ConnectError(`${what}\n${(r.stderr || r.stdout).trim().slice(-1500)}`);
-  return r.stdout.trim();
-}
-
-const INSTALL: Record<Tool, string> = {
-  aws: 'Get the AWS CLI: https://aws.amazon.com/cli/',
-  tofu: 'Get OpenTofu: https://opentofu.org/docs/intro/install/',
-  gh: 'Get the GitHub CLI: https://cli.github.com/',
-};
 
 export interface PlannedChange {
   address: string;
@@ -68,7 +48,7 @@ export async function cmdConnect(path: string, flags: ConnectFlags): Promise<num
   try {
     return await connect(resolve(path), flags.yes === true);
   } catch (e) {
-    if (!(e instanceof ConnectError)) throw e;
+    if (!(e instanceof ToolError)) throw e;
     process.stderr.write(`ace connect: ${e.message}\n`);
     return 1;
   }
@@ -78,12 +58,12 @@ async function connect(root: string, yes: boolean): Promise<number> {
   const dir = join(root, 'infra/bootstrap');
   const mainFile = join(dir, 'main.tf');
   if (!existsSync(mainFile))
-    throw new ConnectError('no infra/bootstrap here. Run `ace ship --write` first.');
+    throw new ToolError('no infra/bootstrap here. Run `ace ship --write` first.');
   const tf = await readFile(mainFile, 'utf8');
   const repo = tf.match(/github_repository\s*=\s*"([^"]+)"/)?.[1];
-  if (!repo) throw new ConnectError('infra/bootstrap/main.tf has no github_repository.');
+  if (!repo) throw new ToolError('infra/bootstrap/main.tf has no github_repository.');
   if (!/variable "create_oidc_provider"/.test(tf))
-    throw new ConnectError(
+    throw new ToolError(
       'infra/bootstrap/main.tf is from an older ACE. Delete it and run `ace ship --write` again.',
     );
   const isStatic = existsSync(join(root, 'infra/modules/aws-static'));
@@ -99,23 +79,7 @@ async function connect(root: string, yes: boolean): Promise<number> {
   await must('gh', ['auth', 'status', '--hostname', 'github.com'], 'Sign in first: gh auth login');
   await must('gh', ['repo', 'view', repo, '--json', 'name'], `Cannot open ${repo} on GitHub.`);
 
-  // OpenTofu cannot read `aws login` sessions itself; pass short-lived credentials in memory only.
-  const cred = JSON.parse(
-    await must(
-      'aws',
-      ['configure', 'export-credentials', '--format', 'process'],
-      'Could not read your AWS login.',
-    ),
-  ) as { AccessKeyId: string; SecretAccessKey: string; SessionToken?: string };
-  const opts = {
-    cwd: dir,
-    env: {
-      AWS_ACCESS_KEY_ID: cred.AccessKeyId,
-      AWS_SECRET_ACCESS_KEY: cred.SecretAccessKey,
-      ...(cred.SessionToken ? { AWS_SESSION_TOKEN: cred.SessionToken } : {}),
-      TF_IN_AUTOMATION: '1',
-    },
-  };
+  const opts = { cwd: dir, env: await awsEnv() };
 
   out('Preparing (nothing is created yet)...');
   await must('tofu', ['init', '-input=false', '-no-color'], 'OpenTofu setup failed.', opts);
@@ -165,7 +129,7 @@ async function connect(root: string, yes: boolean): Promise<number> {
     out(`Will set in GitHub: ${names.join(', ')} (repository variables, not secrets)`);
 
     if (changes.some((c) => c.actions.includes('delete')))
-      throw new ConnectError(
+      throw new ToolError(
         'this plan would delete something, so ACE will not run it. Review it with `tofu plan` in infra/bootstrap.',
       );
     if (!yes) {
@@ -183,6 +147,8 @@ async function connect(root: string, yes: boolean): Promise<number> {
         reason: 'ace connect --yes',
       },
       async () => {
+        // The saved plan holds the value already; OpenTofu refuses the plan if this file repeats it.
+        await rm(join(dir, 'terraform.tfvars'), { force: true });
         await must(
           'tofu',
           ['apply', '-input=false', '-no-color', PLAN_FILE],
@@ -207,7 +173,7 @@ async function connect(root: string, yes: boolean): Promise<number> {
         };
         for (const name of names) {
           const value = values[name];
-          if (!value) throw new ConnectError(`AWS setup returned no value for ${name}.`);
+          if (!value) throw new ToolError(`AWS setup returned no value for ${name}.`);
           await must(
             'gh',
             ['variable', 'set', name, '--body', value, '--repo', repo],

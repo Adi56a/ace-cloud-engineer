@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import { ENGINE_VERSION } from '@ace/engine';
 import { cmdCheck, cmdDetect, cmdExplain, cmdFix } from './commands.js';
 import { cmdConnect } from './connect.js';
+import { cmdDestroy } from './destroy.js';
 import { cmdDiagnose } from './diagnose.js';
 import { cmdAudit, cmdRequests } from './safety.js';
 import { cmdShip } from './ship.js';
@@ -35,6 +36,9 @@ Usage:
       --json                Print the plan as JSON
   ace connect [path]        Show the one-time AWS + GitHub setup for a shipped app
       --yes                 Do it (needs aws, tofu and gh, signed in)
+  ace destroy [path]        Show what removing the app from AWS would delete (deletes nothing)
+      --confirm <app>       Delete it: type the app name
+      --all                 Also remove the one-time setup (role, registry, state bucket)
   ace diagnose [path]       Read the deployed app's AWS logs and explain failures (read-only)
       --since <hours>       How far back to look (default 24)
       --name <app>          App name (default: from infra/app/main.tf)
@@ -84,6 +88,7 @@ async function main(argv: string[]): Promise<number> {
       json: { type: 'boolean' },
       since: { type: 'string' },
       yes: { type: 'boolean' },
+      all: { type: 'boolean' },
     },
   });
   const [command, arg] = positionals;
@@ -142,6 +147,8 @@ async function main(argv: string[]): Promise<number> {
       });
     case 'connect':
       return cmdConnect(path, { yes: values.yes });
+    case 'destroy':
+      return cmdDestroy(path, { confirm: values.confirm, all: values.all });
     case 'diagnose':
       return cmdDiagnose(path, {
         name: values.name,

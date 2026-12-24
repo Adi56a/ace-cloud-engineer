@@ -469,8 +469,8 @@ function aceYaml(plan: ShipPlan): string {
     ]),
     `monthlyUsd: { min: ${plan.monthly.min}, max: ${plan.monthly.max} }`,
     'teardown: |',
-    '  tofu -chdir=infra/app destroy     # stops all billing for the running app',
-    '  tofu -chdir=infra/bootstrap destroy  # removes role, registry and state bucket (empty the bucket first)',
+    '  ace destroy        # shows what would be deleted; stops all billing once confirmed',
+    '  ace destroy --all  # also removes the deploy role, registry and state bucket',
     '',
   ];
   return lines.join('\n');
