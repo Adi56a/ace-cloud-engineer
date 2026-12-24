@@ -149,7 +149,11 @@ export function diagnose(lines: LogLine[], deploys: DeployRecord[] = []): Diagno
   }
   const rank = { critical: 0, high: 1, medium: 2 };
   const result = [...found.values()].sort(
-    (a, b) => rank[a.severity] - rank[b.severity] || b.count - a.count,
+    (a, b) =>
+      rank[a.severity] - rank[b.severity] ||
+      // A crash is a symptom: show a known cause (missing package, setting...) before it.
+      Number(a.id === 'crash-on-start') - Number(b.id === 'crash-on-start') ||
+      b.count - a.count,
   );
   for (const d of result) d.likelyDeploy = deployBefore(d.firstAt, deploys);
   return result;

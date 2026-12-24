@@ -186,7 +186,9 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 **One-command setup (`ace connect`).** Replaces the manual steps after `ace ship --write`: checks the AWS and GitHub logins, shows the exact AWS changes, and with `--yes` applies them and sets the repository variables. It refuses any plan that deletes something. It also fixes a real bug: AWS allows one GitHub sign-in provider per account and ACE always tried to create it, so a second app in the same account would have failed. The provider is now shared and owned by no single app, so removing one app cannot break another. `infra/.gitignore` keeps provider downloads and state files out of the user's repo.
 
-**Still to test:** a deploy from a separate user repository (needs a second repo; the same file is now proven step by step).
+**Separate user repository (real AWS, 2026-12-24).** A small Express app in its own private repository was shipped with `ace ship --write`, `ace connect --yes` and `git push`: first deploy live in 1 minute, release 2 updated in place, a broken release 3 was rolled back while release 2 kept serving, and `ace diagnose` named the missing package. Everything was deleted afterwards. It found a bug no other test could: on an app's very first deploy, OpenTofu's "no outputs" warning was read as the previous image and the deploy failed. Fixed. Diagnosis now lists a known cause before the crash it leads to.
+
+**Still to test:** real users with their own apps and AWS accounts; removing an app is still manual (the state bucket must be emptied by hand).
 
 ## Development Notes
 

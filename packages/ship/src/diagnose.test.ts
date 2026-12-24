@@ -56,6 +56,16 @@ describe('diagnose', () => {
     expect(diagnose([line(0, report(120))])).toEqual([]);
   });
 
+  it('shows the cause before the crash it leads to, even when the crash is logged more', () => {
+    const crash = 'INIT_REPORT Init Duration: 9 ms Phase: init Status: error Runtime.ExitError';
+    const out = diagnose([
+      line(0, "Error: Cannot find module 'left-pad'"),
+      line(1, crash),
+      line(2, crash),
+    ]);
+    expect(out.map((d) => d.id)).toEqual(['missing-module', 'crash-on-start']);
+  });
+
   it('returns nothing for healthy logs', () => {
     expect(diagnose([line(0, 'listening on 8080'), line(1, 'GET /api/health 200')])).toEqual([]);
   });

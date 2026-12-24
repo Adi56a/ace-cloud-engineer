@@ -67,6 +67,12 @@ describe('ship bundler', () => {
     expect(wf).toContain('--build-context "$ADAPTER_CONTEXT"');
     expect(wf).toContain('sha256sum -c');
   });
+  it('reads outputs that may not exist yet as JSON, so a first deploy works', async () => {
+    const files = bundleShip(await plan('express-api'), { githubRepository: 'me/shop' });
+    const wf = files.find((f) => f.path.endsWith('ace-deploy.yml'))?.after;
+    expect(wf).toContain(".image_in_use.value // empty'");
+    expect(wf).not.toMatch(/output -raw \w+ 2>/);
+  });
   it('refuses a bad repository name', async () => {
     expect(() => bundleShip({ blockers: [] } as never, { githubRepository: 'x; rm' })).toThrow();
   });

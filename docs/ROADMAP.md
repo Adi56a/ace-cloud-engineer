@@ -97,7 +97,7 @@
 
 ## 6. Stage 3 — Ship to AWS (Weeks 18–27)
 
-> **Status (2026-12-22): built and tested on real AWS.** Lambda tier (secrets, health check, automatic rollback, alerts, deploy records), static sites (S3 + CloudFront), DynamoDB database option, local approvals and audit log, 30-app deploy corpus in CI. Remaining for the proof gate: a deploy from a separate user repository and real users. App Runner was replaced by Lambda (new AWS accounts cannot create App Runner services). See `progress.md`.
+> **Status (2026-12-22): built and tested on real AWS.** Lambda tier (secrets, health check, automatic rollback, alerts, deploy records), static sites (S3 + CloudFront), DynamoDB database option, local approvals and audit log, 30-app deploy corpus in CI. A deploy from a separate repository works end to end. Remaining for the proof gate: real users. App Runner was replaced by Lambda (new AWS accounts cannot create App Runner services). See `progress.md`.
 
 **Safety foundation first (weeks 18–20), no server:**
 

@@ -261,7 +261,8 @@ jobs:
         working-directory: infra/app
         run: |
           tofu init -input=false -backend-config="bucket=\${{ vars.ACE_STATE_BUCKET }}" -backend-config="region=\${{ env.AWS_REGION }}"
-          PREV=$(tofu output -raw image_in_use 2>/dev/null || true)
+          # JSON, because on a first deploy "output -raw" prints a warning as if it were the value.
+          PREV=$(tofu output -json | jq -r '.image_in_use.value // empty')
           echo "PREVIOUS_IMAGE=$PREV" >> "$GITHUB_ENV"
       - name: Deploy
         working-directory: infra/app
@@ -283,7 +284,7 @@ jobs:
         working-directory: infra/app
         run: |
           tofu apply -input=false -auto-approve -var "image=$PREVIOUS_IMAGE"
-          TOPIC=$(tofu output -raw alert_topic_arn 2>/dev/null || true)
+          TOPIC=$(tofu output -json | jq -r '.alert_topic_arn.value // empty')
           [ -n "$TOPIC" ] && aws sns publish --topic-arn "$TOPIC" --subject "ACE: ${plan.appName} rolled back" \\
             --message "Commit $GITHUB_SHA failed its health check, so the previous version ($PREVIOUS_IMAGE) was restored. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null || true
       # Deploy record: what ran, which image, the result and any rollback. Kept 90 days as an
