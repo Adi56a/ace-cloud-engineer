@@ -211,7 +211,12 @@ jobs:
       - name: Build and push image
         run: |
           IMAGE="\${{ vars.ACE_ECR_URL }}:\${GITHUB_SHA::12}"
-          docker build --provenance=false -t "$IMAGE" ${q(ctx)}
+          # Package and image registries fail now and then: try up to 3 times.
+          for attempt in 1 2 3; do
+            docker build --provenance=false -t "$IMAGE" ${q(ctx)} && break
+            [ "$attempt" = 3 ] && { echo "::error::container build failed 3 times"; exit 1; }
+            echo "::warning::build attempt $attempt failed, retrying"; sleep $((attempt * 20))
+          done
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
       - uses: opentofu/setup-opentofu@v1

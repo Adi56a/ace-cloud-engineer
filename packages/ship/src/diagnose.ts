@@ -54,7 +54,8 @@ const RULES: Rule[] = [
     id: 'missing-env',
     title: 'A required setting (environment variable) is missing',
     severity: 'critical',
-    test: /(?:environment variable|env(?:ironment)? var(?:iable)?|config(?:uration)?)\W+["'`]?([A-Z][A-Z0-9_]{2,})["'`]?\W+(?:is )?(?:missing|not set|required|undefined)|KeyError: '([A-Z][A-Z0-9_]{2,})'|Missing (?:required )?(?:env(?:ironment)? variable|secret)s?:? ["'`]?([A-Z][A-Z0-9_]{2,})/i,
+    // Case matters: only UPPER_CASE names are settings (KeyError: 'name' is an ordinary code bug).
+    test: /(?:[Ee]nvironment [Vv]ariable|[Ee]nv var(?:iable)?|[Cc]onfig(?:uration)?)\W+["'`]?([A-Z][A-Z0-9_]{2,})["'`]?\W+(?:is )?(?:missing|not set|required|undefined)|KeyError: '([A-Z][A-Z0-9_]{2,})'|[Mm]issing (?:required )?(?:env(?:ironment)? variable|secret)s?:? ["'`]?([A-Z][A-Z0-9_]{2,})/,
     cause: (m) => `The app needs ${m[1] ?? m[2] ?? m[3]}, but it was not set in AWS.`,
     fix: (m) =>
       `Add ${m[1] ?? m[2] ?? m[3]} to .env.example (so ACE knows about it), store its value in SSM Parameter Store under /ace/<app>/, then redeploy.`,
@@ -72,7 +73,7 @@ const RULES: Rule[] = [
     id: 'out-of-memory',
     title: 'The app ran out of memory',
     severity: 'high',
-    test: /Runtime exited with error: signal: killed|JavaScript heap out of memory|MemoryError|Max Memory Used: (\d+) MB.*?Memory Size: \1 MB/,
+    test: /Runtime exited with error: signal: killed|JavaScript heap out of memory|MemoryError|Memory Size: (\d+) MB\s+Max Memory Used: \1 MB/,
     cause: () => 'The function used all of its memory and was killed.',
     fix: () =>
       'Look for large in-memory work (big files, unbounded arrays); otherwise raise "memory" in infra/app/main.tf (1024 MB is the starter default; more memory costs more per request).',

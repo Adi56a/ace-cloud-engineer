@@ -42,6 +42,20 @@ describe('diagnose', () => {
     expect(`${d?.cause} ${d?.fix}`).toContain(mentions);
   });
 
+  it.each(["KeyError: 'name'", 'config value is missing'])(
+    'does not mistake ordinary code errors for a missing setting: %s',
+    (message) => {
+      expect(diagnose([line(0, message)]).map((d) => d.id)).not.toContain('missing-env');
+    },
+  );
+
+  it('reads out-of-memory from a real Lambda REPORT line, and only when memory was used up', () => {
+    const report = (used: number) =>
+      `REPORT RequestId: 1 Duration: 9 ms Billed Duration: 10 ms Memory Size: 1024 MB Max Memory Used: ${used} MB`;
+    expect(diagnose([line(0, report(1024))])[0]?.id).toBe('out-of-memory');
+    expect(diagnose([line(0, report(120))])).toEqual([]);
+  });
+
   it('returns nothing for healthy logs', () => {
     expect(diagnose([line(0, 'listening on 8080'), line(1, 'GET /api/health 200')])).toEqual([]);
   });

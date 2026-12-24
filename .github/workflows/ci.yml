@@ -14,6 +14,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# "shell: bash" turns on pipefail, so a failure before a pipe is never hidden.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   check:
     name: Check (${{ matrix.os }})
@@ -183,13 +188,7 @@ jobs:
           test ! -e /tmp/app/Dockerfile
       - name: Build the generated container
         if: env.APP_STACK != 'vite-static'
-        run: |
-          for attempt in 1 2 3; do
-            docker build --provenance=false -t ace-ci /tmp/app 2>&1 | tee /tmp/build.log && exit 0
-            echo "::warning::build attempt $attempt failed: $(grep -iE 'error|ERR!' /tmp/build.log | tail -3 | tr '\n' ' ')"
-            sleep $((attempt * 30))
-          done
-          exit 1
+        run: bash evals/docker-build.sh ace-ci /tmp/app
       - name: Run it and check health and home page
         if: env.APP_STACK != 'vite-static'
         run: |
@@ -201,10 +200,10 @@ jobs:
             sleep 2
           done
           BODY=$(curl -fsS http://127.0.0.1:18080/)
-          echo "$BODY" | head -c 300; echo
+          echo "${BODY:0:300}"
           case "${{ matrix.app }}" in
-            hello-*) echo "$BODY" | grep -q "deployed by ACE" ;;
-            *) echo "$BODY" | grep -q "ACE corpus ${{ matrix.app }}" ;;
+            hello-*) grep -q "deployed by ACE" <<<"$BODY" ;;
+            *) grep -q "ACE corpus ${{ matrix.app }}" <<<"$BODY" ;;
           esac
       - name: Container logs
         if: failure()

@@ -14,10 +14,17 @@ on:
         ".github/workflows/e2e-deploy.yml",
         "evals/apps/hello-node/**",
         "evals/run-workflow.py",
+        "evals/docker-build.sh",
+        "packages/cli/src/diagnose.ts",
         "evals/apps/vite-react/**",
         "packages/modules/**",
         "packages/ship/**",
       ]
+
+# "shell: bash" turns on pipefail, so a failure before a pipe is never hidden.
+defaults:
+  run:
+    shell: bash
 
 permissions:
   id-token: write
@@ -81,7 +88,7 @@ jobs:
       - name: Version 1 - build, push, deploy
         run: |
           IMAGE="$ACE_ECR_URL:e2e-${GITHUB_SHA::12}-${GITHUB_RUN_ATTEMPT}-v1"
-          docker build --provenance=false -t "$IMAGE" /tmp/app || { echo "::warning::build failed, retrying once"; sleep 20; docker build --provenance=false -t "$IMAGE" /tmp/app; }
+          bash evals/docker-build.sh "$IMAGE" /tmp/app
           docker push "$IMAGE"
           echo "IMAGE_V1=$IMAGE" >> "$GITHUB_ENV"
           cd /tmp/app/infra/app
@@ -116,7 +123,7 @@ jobs:
         run: |
           printf '// v2\n' >> /tmp/app/server.js
           IMAGE="$ACE_ECR_URL:e2e-${GITHUB_SHA::12}-${GITHUB_RUN_ATTEMPT}-v2"
-          docker build --provenance=false -t "$IMAGE" /tmp/app || { echo "::warning::build failed, retrying once"; sleep 20; docker build --provenance=false -t "$IMAGE" /tmp/app; }
+          bash evals/docker-build.sh "$IMAGE" /tmp/app
           docker push "$IMAGE"
           echo "IMAGE_V2=$IMAGE" >> "$GITHUB_ENV"
           tofu -chdir=/tmp/app/infra/app apply -input=false -auto-approve -var "image=$IMAGE" -var "env_app_version=v2"
@@ -131,7 +138,7 @@ jobs:
           cp /tmp/app/server.js /tmp/server.good.js
           printf 'process.exit(1);\n' | cat - /tmp/server.good.js > /tmp/app/server.js
           IMAGE="$ACE_ECR_URL:e2e-${GITHUB_SHA::12}-${GITHUB_RUN_ATTEMPT}-v3-broken"
-          docker build --provenance=false -t "$IMAGE" /tmp/app || { echo "::warning::build failed, retrying once"; sleep 20; docker build --provenance=false -t "$IMAGE" /tmp/app; }
+          bash evals/docker-build.sh "$IMAGE" /tmp/app
           docker push "$IMAGE"
           echo "IMAGE_V3=$IMAGE" >> "$GITHUB_ENV"
           cp /tmp/server.good.js /tmp/app/server.js
