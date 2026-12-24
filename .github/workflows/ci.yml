@@ -147,6 +147,19 @@ jobs:
       - uses: actions/checkout@v5
       - id: list
         run: echo "apps=$(ls evals/apps | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+      # One download shared by all container jobs: the public registry rate-limits CI machines.
+      - uses: actions/cache@v4
+        with:
+          path: .lambda-adapter
+          key: lambda-adapter-0.9.1-amd64-${{ hashFiles('evals/fetch-adapter.sh') }}
+      - run: bash evals/fetch-adapter.sh .lambda-adapter
+      - uses: actions/upload-artifact@v5
+        with:
+          name: lambda-adapter
+          path: .lambda-adapter/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 1
 
   ship-containers:
     name: Ship ${{ matrix.app }}
@@ -186,6 +199,20 @@ jobs:
           grep -q "ACE corpus ${{ matrix.app }}" dist/index.html
           grep -q "aws-static" /tmp/app/infra/app/main.tf
           test ! -e /tmp/app/Dockerfile
+      - uses: actions/download-artifact@v5
+        if: env.APP_STACK != 'vite-static'
+        continue-on-error: true
+        with:
+          name: lambda-adapter
+          path: /tmp/lambda-adapter
+      - name: Use the shared Lambda adapter
+        if: env.APP_STACK != 'vite-static'
+        run: |
+          if [ -f /tmp/lambda-adapter/lambda-adapter ]; then
+            chmod 755 /tmp/lambda-adapter/lambda-adapter   # artifacts drop the executable bit
+            IMAGE=$(grep -oE 'public.ecr.aws/awsguru/aws-lambda-adapter:[^ ]+' /tmp/app/Dockerfile | head -n1)
+            echo "ADAPTER_CONTEXT=$IMAGE=/tmp/lambda-adapter" >> "$GITHUB_ENV"
+          fi
       - name: Build the generated container
         if: env.APP_STACK != 'vite-static'
         run: bash evals/docker-build.sh ace-ci /tmp/app

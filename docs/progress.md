@@ -182,7 +182,7 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 **Incident diagnosis, local (`ace diagnose`).** Reads `/aws/lambda/ace-<app>` logs through the AWS CLI (user's own login, read-only, free API), matches 8 failure patterns, explains cause and fix, and links each to the nearest deploy record in `.ace/deploys/`. Exit code 3 when a critical failure is found, `--json` for scripts and agents. The real-AWS E2E checks it finds the deliberately broken release.
 
-**Registry rate limits.** Amazon's public registry can refuse shared CI machines (HTTP 429), which blocked container builds on 2026-12-24. The generated workflow now keeps one copy of the Lambda adapter (a few MB, tag `lambda-adapter-<version>`) in the app's own ECR repository and builds from it, so only the first deploy needs the public registry.
+**Registry rate limits.** Amazon's public registry refuses shared CI machines at times (HTTP 429), which blocked container builds on 2026-12-24. The generated workflow now downloads the Lambda adapter from AWS's public Lambda layer (byte-identical, checked by SHA-256) and builds from that, falling back to the registry. No new permissions, nothing stored. ACE's own CI downloads it once, caches it and shares it with all container jobs.
 
 **Still to test:** a deploy from a separate user repository (needs a second repo; the same file is now proven step by step).
 

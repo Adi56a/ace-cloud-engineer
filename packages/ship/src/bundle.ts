@@ -4,6 +4,9 @@ import type { ShipPlan } from './plan.js';
 
 /** Lets an ordinary web server run on Lambda; copied into every image. */
 const LAMBDA_ADAPTER = 'public.ecr.aws/awsguru/aws-lambda-adapter:0.9.1';
+/** The same 0.9.1 x86_64 binary, published by the same team as a public layer in every region. */
+const ADAPTER_LAYER = '753240598075:layer:LambdaAdapterLayerX86:25';
+const ADAPTER_SHA256 = 'f4c9748d551878ddd4e612457bb23b869e0a47a53d14e66ed6cab1fd1f797699';
 
 export interface BundleOptions {
   /** owner/repo on GitHub (for the OIDC trust policy). */
@@ -211,25 +214,20 @@ jobs:
           role-to-assume: \${{ vars.ACE_ROLE_ARN }}
           aws-region: \${{ env.AWS_REGION }}
       - uses: aws-actions/amazon-ecr-login@v2
-      # Amazon's public registry rate-limits shared CI machines (HTTP 429). Keep one copy of the
-      # adapter (a few MB) in this app's own registry, so only the first deploy depends on it.
-      - name: Lambda adapter from your own registry
+      # The registry image is rate-limited on shared CI machines (HTTP 429). AWS serves the same file
+      # as a public Lambda layer; download it, check it is identical, and build from it.
+      - name: Get the Lambda adapter
         run: |
-          ADAPTER="${LAMBDA_ADAPTER}"
-          COPY="\${{ vars.ACE_ECR_URL }}:lambda-adapter-${LAMBDA_ADAPTER.split(':')[1]}"
-          if ! docker manifest inspect "$COPY" >/dev/null 2>&1; then
-            for wait in 15 30 60 90 0; do
-              if docker pull --platform linux/amd64 "$ADAPTER"; then
-                docker tag "$ADAPTER" "$COPY"
-                docker push "$COPY" || echo "::warning::could not store the adapter copy"
-                break
-              fi
-              echo "::warning::public registry refused the adapter, waiting $wait seconds"; sleep "$wait"
-            done
-          fi
-          if docker manifest inspect "$COPY" >/dev/null 2>&1; then
-            echo "ADAPTER_CONTEXT=$ADAPTER=docker-image://$COPY" >> "$GITHUB_ENV"
-            echo "Using $COPY"
+          DIR="$RUNNER_TEMP/lambda-adapter"; mkdir -p "$DIR"
+          if URL=$(aws lambda get-layer-version-by-arn --query Content.Location --output text \\
+               --arn "arn:aws:lambda:$AWS_REGION:${ADAPTER_LAYER}") \\
+            && curl -fsS --retry 3 "$URL" -o "$DIR/layer.zip" \\
+            && unzip -qoj "$DIR/layer.zip" extensions/lambda-adapter -d "$DIR" \\
+            && echo "${ADAPTER_SHA256}  $DIR/lambda-adapter" | sha256sum -c -; then
+            rm "$DIR/layer.zip"; chmod 755 "$DIR/lambda-adapter"
+            echo "ADAPTER_CONTEXT=${LAMBDA_ADAPTER}=$DIR" >> "$GITHUB_ENV"
+          else
+            echo "::warning::could not get the adapter layer; building from the public registry instead"
           fi
       - name: Build and push image
         run: |

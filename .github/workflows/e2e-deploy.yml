@@ -85,16 +85,16 @@ jobs:
           echo "SECRET_HASH=$EXPECTED" >> "$GITHUB_ENV"
           echo "Loaded $(echo "$JSON" | jq 'length') secret(s)"
 
-      - name: Lambda adapter copy (generated step, as written)
+      - name: Get the Lambda adapter (generated step, as written)
         run: |
           python3 - <<'PY' > /tmp/adapter.sh
-          import os, yaml
+          import yaml
           wf = yaml.safe_load(open("/tmp/app/.github/workflows/ace-deploy.yml"))
-          run = next(s["run"] for s in wf["jobs"]["deploy"]["steps"] if s.get("name", "").startswith("Lambda adapter"))
-          print(run.replace("$" + "{{ vars.ACE_ECR_URL }}", os.environ["ACE_ECR_URL"]))
+          run = next(s["run"] for s in wf["jobs"]["deploy"]["steps"] if s.get("name", "").startswith("Get the Lambda adapter"))
+          print(run)
           PY
           bash -e /tmp/adapter.sh
-          grep -q '^ADAPTER_CONTEXT=' "$GITHUB_ENV" || echo "::warning::no adapter copy; builds use the public registry"
+          grep -q '^ADAPTER_CONTEXT=' "$GITHUB_ENV" || { echo "::error::adapter layer not used"; exit 1; }
 
       - name: Version 1 - build, push, deploy
         run: |
