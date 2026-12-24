@@ -57,6 +57,16 @@ describe('ship bundler', () => {
       'permissions_boundary',
     );
   });
+  it('builds from a copy of the Lambda adapter in the app registry', async () => {
+    const files = bundleShip(await plan('express-api'), { githubRepository: 'me/shop' });
+    const wf = files.find((f) => f.path === '.github/workflows/ace-deploy.yml')?.after ?? '';
+    const docker = files.find((f) => f.path === 'Dockerfile')?.after ?? '';
+    const from = docker.match(/--from=(public\.ecr\.aws\S+)/)?.[1];
+    // The build context only replaces the image if the names match exactly.
+    expect(wf).toContain(`ADAPTER="${from}"`);
+    expect(wf).toContain('vars.ACE_ECR_URL }}:lambda-adapter-0.9.1"');
+    expect(wf).toContain('--build-context "$ADAPTER_CONTEXT"');
+  });
   it('refuses a bad repository name', async () => {
     expect(() => bundleShip({ blockers: [] } as never, { githubRepository: 'x; rm' })).toThrow();
   });
