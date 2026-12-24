@@ -43,10 +43,15 @@ const approver = () => {
 export async function runApproved<T>(
   input: Omit<NewRequest, 'requestedBy'>,
   execute: () => Promise<T>,
+  /** What the person typed to confirm a destructive action; must match the target. */
+  confirmation?: string | undefined,
 ): Promise<T> {
   const s = await openSafety();
   const request = createRequest({ ...input, requestedBy: 'human' });
-  const approval = approve(request, s.key, { approvedBy: approver() });
+  const approval = approve(request, s.key, {
+    approvedBy: approver(),
+    confirm: confirmation,
+  });
   await s.audit.append('request.approved', {
     id: request.id,
     type: request.type,

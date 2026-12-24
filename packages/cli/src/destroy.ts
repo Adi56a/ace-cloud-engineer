@@ -190,6 +190,7 @@ async function destroy(root: string, flags: DestroyFlags): Promise<number> {
         );
       }
     },
+    flags.confirm,
   );
   out(`\nDone. "${app}" is gone from AWS${flags.all ? '' : '; its setup is kept (~$0)'}.`);
   return 0;
