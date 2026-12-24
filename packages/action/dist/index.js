@@ -20632,6 +20632,7 @@ var ActionType = external_exports.enum([
   "deploy.rollback",
   "service.scale",
   "secret.rotate",
+  "infra.setup",
   "infra.destroy"
 ]);
 var Environment = external_exports.enum(["local", "preview", "production"]);

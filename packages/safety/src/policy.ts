@@ -45,6 +45,10 @@ export const ACTIONS: Record<ActionType, ActionSpec> = {
     params: { name: isName },
     required: ['name'],
   },
+  'infra.setup': {
+    risk: { local: 3, preview: 3, production: 3 },
+    params: { resources: isInt(0, 100) },
+  },
   'infra.destroy': { risk: { local: 4, preview: 4, production: 4 }, params: { keepData: isBool } },
 };
 

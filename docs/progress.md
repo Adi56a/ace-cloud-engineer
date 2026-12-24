@@ -184,6 +184,8 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 **Registry rate limits.** Amazon's public registry refuses shared CI machines at times (HTTP 429), which blocked container builds on 2026-12-24. The generated workflow now downloads the Lambda adapter from AWS's public Lambda layer (byte-identical, checked by SHA-256) and builds from that, falling back to the registry. No new permissions, nothing stored. ACE's own CI downloads it once, caches it and shares it with all container jobs.
 
+**One-command setup (`ace connect`).** Replaces the manual steps after `ace ship --write`: checks the AWS and GitHub logins, shows the exact AWS changes, and with `--yes` applies them and sets the repository variables. It refuses any plan that deletes something. It also fixes a real bug: AWS allows one GitHub sign-in provider per account and ACE always tried to create it, so a second app in the same account would have failed. The provider is now shared and owned by no single app, so removing one app cannot break another. `infra/.gitignore` keeps provider downloads and state files out of the user's repo.
+
 **Still to test:** a deploy from a separate user repository (needs a second repo; the same file is now proven step by step).
 
 ## Development Notes

@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { type DeployRecord, type Diagnosis, diagnose, type LogLine } from '@ace/ship';
+import { toolPath } from './tools.js';
 
 export interface DiagnoseFlags {
   name?: string | undefined;
@@ -58,7 +59,7 @@ async function fetchLogs(app: string, region: string, sinceMs: number): Promise<
       '1000',
       ...(token ? ['--starting-token', token] : []),
     ];
-    const { stdout } = await run(process.env.ACE_AWS_CLI ?? 'aws', args, { maxBuffer: 64 << 20 });
+    const { stdout } = await run(toolPath('aws'), args, { maxBuffer: 64 << 20 });
     const res = JSON.parse(stdout) as {
       events?: { timestamp: number; message: string }[];
       NextToken?: string;

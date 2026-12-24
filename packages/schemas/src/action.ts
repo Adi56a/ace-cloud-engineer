@@ -8,6 +8,7 @@ export const ActionType = z.enum([
   'deploy.rollback',
   'service.scale',
   'secret.rotate',
+  'infra.setup',
   'infra.destroy',
 ]);
 export type ActionType = z.infer<typeof ActionType>;

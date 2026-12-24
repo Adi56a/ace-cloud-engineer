@@ -6,6 +6,7 @@ import { sha256 } from '@ace/safety';
 import { bundleShip, planShip, type ShipPlan } from '@ace/ship';
 import { originRepository } from './git.js';
 import { runApproved } from './safety.js';
+import { runTool } from './tools.js';
 
 export interface ShipFlags {
   write?: boolean | undefined;
@@ -114,9 +115,8 @@ export async function cmdShip(path: string, flags: ShipFlags): Promise<number> {
   if (kept.length) out(`Kept your existing: ${kept.map((p) => p.path).join(', ')}`);
   out(`
 Still nothing exists in AWS. To go live (you run these, with your own AWS login):
-  1. cd infra/bootstrap && tofu init && tofu apply      (IAM role, registry, state bucket: storage only, ~$0)
-  2. In GitHub > Settings > Secrets and variables > Actions > Variables, add the 3 outputs:
-     ACE_ROLE_ARN, ACE_STATE_BUCKET${plan.service.stack === 'vite-static' ? '' : ', ACE_ECR_URL'}
+  1. ace connect          (shows the one-time AWS and GitHub setup; ~$0, storage and IAM only)
+  2. ace connect --yes    (does it)
   3. Commit and push to main. The workflow builds, deploys, checks health and rolls back on failure.
      ${plan.service.stack === 'vite-static' ? 'The site costs $0 while idle (CloudFront free tier);' : 'Lambda costs $0 while idle;'} you pay only beyond the free tier. Remove: tofu -chdir=infra/app destroy`);
   return 0;
@@ -124,15 +124,16 @@ Still nothing exists in AWS. To go live (you run these, with your own AWS login)
 
 /** Public GitHub IDs of a repository (no login needed for public repos). Undefined if unavailable. */
 async function githubIds(repo: string): Promise<{ owner: number; repo: number } | undefined> {
+  // Private repositories need a login: use the GitHub CLI's when it is signed in.
+  const token =
+    process.env.GITHUB_TOKEN || (await runTool('gh', ['auth', 'token'])).stdout.trim() || undefined;
   try {
     const res = await fetch(`https://api.github.com/repos/${repo}`, {
       headers: {
         accept: 'application/vnd.github+json',
         'user-agent': 'ace-cli',
         // Optional: avoids the 60-requests-per-hour limit for anonymous calls (e.g. on shared CI runners).
-        ...(process.env.GITHUB_TOKEN
-          ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` }
-          : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
       signal: AbortSignal.timeout(5000),
     });
