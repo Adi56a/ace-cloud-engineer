@@ -1,0 +1,49 @@
+name: AI review (real local model)
+
+# Runs the real AI review with a free model on GitHub's machine. No API key, no cost.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Ollama model
+        default: qwen2.5-coder:3b
+  push:
+    branches: [main]
+    paths: ["packages/ai/**", "evals/ai/**", ".github/workflows/ai-eval.yml"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MODEL: ${{ inputs.model || 'qwen2.5-coder:3b' }}
+      ACE_HOME: /tmp/acehome
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          package-manager-cache: false
+          node-version-file: .nvmrc
+      - name: Build ACE
+        run: |
+          corepack enable pnpm
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Start Ollama
+        run: |
+          docker run -d --name ollama -p 127.0.0.1:11434:11434 ollama/ollama
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/version && break; sleep 2; done
+          docker exec ollama ollama pull "$MODEL"
+      - name: Review the app with planted problems
+        run: |
+          node packages/cli/dist/index.js ai setup --provider ollama --model "$MODEL"
+          node packages/cli/dist/index.js ai review evals/ai/notes-api --json > review.json
+          cat review.json
+          node evals/ai/score.mjs notes-api review.json 1 | tee -a "$GITHUB_STEP_SUMMARY"

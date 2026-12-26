@@ -1,5 +1,6 @@
 import type { CheckReport, Finding } from '@ace/schemas';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AIReviewView } from './AIReviewView';
 import { api, type FixPreview, type HistoryEntry, type Project, type RuleInfo } from './api';
 import {
   Button,
@@ -15,11 +16,13 @@ export function ProjectView({
   id,
   rules,
   onBack,
+  onSettings,
   notify,
 }: {
   id: string;
   rules: Map<string, RuleInfo>;
   onBack: (() => void) | null;
+  onSettings: () => void;
   notify: (msg: string) => void;
 }) {
   const [project, setProject] = useState<Project | null>(null);
@@ -28,7 +31,7 @@ export function ProjectView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ ids: string[]; result: FixPreview } | null>(null);
-  const [tab, setTab] = useState<'issues' | 'history'>('issues');
+  const [tab, setTab] = useState<'issues' | 'ai' | 'history'>('issues');
 
   const scan = useCallback(async () => {
     setLoading(true);
@@ -142,14 +145,18 @@ export function ProjectView({
 
           <div className="mt-8 mb-3 flex items-center justify-between gap-2">
             <div className="flex gap-1 rounded-lg bg-slate-200 p-1 text-sm">
-              {(['issues', 'history'] as const).map((t) => (
+              {(['issues', 'ai', 'history'] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => setTab(t)}
                   className={`rounded-md px-3 py-1 font-medium ${tab === t ? 'bg-white shadow-sm' : 'text-slate-600'}`}
                 >
-                  {t === 'issues' ? `Issues (${report.findings.length})` : 'History'}
+                  {t === 'issues'
+                    ? `Issues (${report.findings.length})`
+                    : t === 'ai'
+                      ? 'AI review'
+                      : 'History'}
                 </button>
               ))}
             </div>
@@ -160,7 +167,9 @@ export function ProjectView({
             )}
           </div>
 
-          {tab === 'issues' ? (
+          {tab === 'ai' ? (
+            <AIReviewView id={id} onSettings={onSettings} />
+          ) : tab === 'issues' ? (
             <div className="space-y-3">
               {groups.length === 0 && (
                 <div className="rounded-2xl bg-white p-6 text-center text-green-700 shadow-sm ring-1 ring-slate-200">

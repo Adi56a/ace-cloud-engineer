@@ -1,0 +1,29 @@
+{
+  "name": "@ace/ai",
+  "version": "0.0.0",
+  "description": "AI Cloud Engineer optional AI layer: providers, secret redaction, grounded code review",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ace/engine": "workspace:*",
+    "@ace/schemas": "workspace:*",
+    "@anthropic-ai/sdk": "^1.25.0",
+    "zod": "^4.0.0"
+  }
+}

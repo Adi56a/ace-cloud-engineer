@@ -39,6 +39,58 @@ export interface FixPreview {
   files: string[];
 }
 
+export type AIProviderId = 'ollama' | 'claude' | 'openai-compatible';
+export interface AIChoice {
+  provider: AIProviderId;
+  model: string;
+  baseUrl?: string;
+}
+export interface AIStatus {
+  config: AIChoice | null;
+  local: boolean | null;
+  keySaved: boolean;
+  canSaveKey: boolean;
+  /** null: Ollama is not running. */
+  ollamaModels: string[] | null;
+  claudeModels: { id: string; label: string; input: number; output: number }[];
+  defaults: Record<AIProviderId, string>;
+}
+export interface AIPreview {
+  digest: string;
+  local: boolean;
+  model: string;
+  host: string | null;
+  files: string[];
+  skipped: string[];
+  redactions: number;
+  cost: { typical: number; max: number } | null;
+}
+export interface AIJob {
+  state: 'running' | 'done' | 'failed';
+  done: number;
+  total: number;
+  error?: string;
+  review?: {
+    at: string;
+    model: string;
+    findings: {
+      file: string;
+      line: number;
+      quote: string;
+      title: string;
+      severity: Severity;
+      pillar: Pillar;
+      problem: string;
+      fix: string;
+      confidence: 'high' | 'medium' | 'low';
+    }[];
+    discarded: number;
+    filesReviewed: number;
+    filesSkipped: string[];
+    cost: number | null;
+  };
+}
+
 export interface ActionRequestView {
   id: string;
   type: string;
@@ -114,6 +166,14 @@ export const api = {
   history: (id: string) => call<HistoryEntry[]>(`/api/projects/${id}/history`),
   previewFix: (id: string, ids: string[]) =>
     call<FixPreview>(`/api/projects/${id}/fix/preview`, 'POST', { ids }),
+  ai: () => call<AIStatus>('/api/ai'),
+  saveAI: (config: AIChoice, key?: string) =>
+    call<AIStatus>('/api/ai', 'POST', { config, ...(key ? { key } : {}) }),
+  removeAI: () => call<AIStatus>('/api/ai', 'DELETE'),
+  aiJob: (id: string) => call<AIJob | null>(`/api/projects/${id}/ai`),
+  previewAI: (id: string) => call<AIPreview>(`/api/projects/${id}/ai/preview`, 'POST', {}),
+  runAI: (id: string, digest: string) =>
+    call<AIJob>(`/api/projects/${id}/ai/run`, 'POST', { digest }),
   requests: () => call<ActionRequestView[]>('/api/requests'),
   decide: (id: string, decision: 'approve' | 'reject', confirm?: string) =>
     call<{ id: string; status: string }>(`/api/requests/${id}/${decision}`, 'POST', { confirm }),

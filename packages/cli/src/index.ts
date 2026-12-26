@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
 import { ENGINE_VERSION } from '@ace/engine';
+import { cmdAI } from './ai.js';
 import { cmdCheck, cmdDetect, cmdExplain, cmdFix } from './commands.js';
 import { cmdConnect } from './connect.js';
 import { cmdDestroy } from './destroy.js';
@@ -22,6 +23,12 @@ Usage:
       --branch <name>       Apply on a new git branch and commit
       --pr                  Apply on a new branch, push, and open a pull request (needs gh)
       --id <id>             Only fix this finding or rule ID (repeatable)
+  ace ai                    Show or change the optional AI (off by default)
+  ace ai setup --provider <ollama|claude|openai-compatible> [--model <m>] [--base-url <url>]
+  ace ai review [path]      Let the AI look for problems the rules cannot see
+      --yes                 Send the code (online AI only; without it you see what would be sent)
+      --json                Print the result as JSON
+  ace ai off                Turn AI off and delete the saved key
   ace explain [rule-id]     Explain a rule in plain language (no id: list all rules)
   ace detect [path]         Show the detected services (stack, commands, env vars)
   ace ui [path]             Open the visual interface in your browser (local only)
@@ -50,7 +57,7 @@ Usage:
   ace audit [--verify]      Show the tamper-evident audit log, or check it is intact
   ace mcp                   Run as an MCP server for Claude Code, Cursor and other AI agents
 
-Everything runs on your computer. No code is uploaded.
+Everything runs on your computer. Code is only sent out if you set up an online AI and confirm.
 `;
 
 async function main(argv: string[]): Promise<number> {
@@ -89,6 +96,9 @@ async function main(argv: string[]): Promise<number> {
       since: { type: 'string' },
       yes: { type: 'boolean' },
       all: { type: 'boolean' },
+      provider: { type: 'string' },
+      model: { type: 'string' },
+      'base-url': { type: 'string' },
     },
   });
   const [command, arg] = positionals;
@@ -116,6 +126,14 @@ async function main(argv: string[]): Promise<number> {
         branch: values.branch,
         pr: values.pr,
         ids: values.id,
+      });
+    case 'ai':
+      return cmdAI(arg, positionals[2], {
+        provider: values.provider,
+        model: values.model,
+        baseUrl: values['base-url'],
+        yes: values.yes,
+        json: values.json,
       });
     case 'explain':
       return cmdExplain(arg);

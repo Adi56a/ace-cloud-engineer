@@ -1,0 +1,8 @@
+{
+  "notes-api": [
+    { "problem": "any signed-in user can read any note", "file": "server.js", "lines": [16, 19] },
+    { "problem": "SQL injection in search", "file": "server.js", "lines": [21, 26] },
+    { "problem": "anyone can delete users", "file": "server.js", "lines": [28, 31] },
+    { "problem": "the browser decides the price", "file": "server.js", "lines": [33, 41] }
+  ]
+}

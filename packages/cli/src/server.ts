@@ -4,8 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import { dirname, extname, join, normalize, sep } from 'node:path';
+import type { AIReview } from '@ace/ai';
 import { applyFixes, ENGINE_VERSION, planFixes, RULES, runCheck } from '@ace/engine';
 import { RISK_LABEL, sha256 } from '@ace/safety';
+import { aiStatus, executeAI, previewAI, removeAI, saveAI } from './ai.js';
 import { decideRequest, openSafety, runApproved } from './safety.js';
 import { ProjectStore } from './store.js';
 
@@ -43,6 +45,14 @@ function uiDistDir(): string {
   }
 }
 
+interface AIJob {
+  state: 'running' | 'done' | 'failed';
+  done: number;
+  total: number;
+  review?: AIReview;
+  error?: string;
+}
+
 /**
  * Local engine server used by `ace ui` (browser) and ACE Desktop (sidecar).
  * Security (docs/SECURITY.md rules 11–15): binds to 127.0.0.1 only, one-time token on every
@@ -55,6 +65,8 @@ export async function startServer(opts: ServerOptions): Promise<void> {
   const token = randomBytes(24).toString('hex');
   let port = 0;
   let idle: NodeJS.Timeout | undefined;
+  /** Latest AI review per project; kept in memory until the app closes. */
+  const aiJobs = new Map<string, AIJob>();
 
   const server = createServer((req, res) => {
     if (!opts.desktop) {
@@ -171,6 +183,20 @@ export async function startServer(opts: ServerOptions): Promise<void> {
         entries: entries.slice(-100).reverse(),
       });
     }
+    if (path === '/api/ai' && method === 'GET') return send(res, 200, await aiStatus());
+    if (path === '/api/ai' && method === 'DELETE') {
+      await removeAI();
+      return send(res, 200, await aiStatus());
+    }
+    if (path === '/api/ai' && method === 'POST') {
+      const body = await jsonBody(req);
+      try {
+        await saveAI(body.config, typeof body.key === 'string' ? body.key.trim() : undefined);
+      } catch (e) {
+        return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+      return send(res, 200, await aiStatus());
+    }
     if (path === '/api/projects' && method === 'GET') return send(res, 200, store.list());
     if (path === '/api/projects' && method === 'POST') {
       const body = await jsonBody(req);
@@ -195,6 +221,47 @@ export async function startServer(opts: ServerOptions): Promise<void> {
       return send(res, 200, { project: store.get(project.id), report });
     }
     if (action === '/history' && method === 'GET') return send(res, 200, store.history(project.id));
+    if (action === '/ai' && method === 'GET') return send(res, 200, aiJobs.get(project.id) ?? null);
+    if (action === '/ai/preview' && method === 'POST')
+      return send(res, 200, (await previewAI(project.path)).preview);
+    if (action === '/ai/run' && method === 'POST') {
+      if (aiJobs.get(project.id)?.state === 'running')
+        return send(res, 409, { error: 'An AI review is already running.' });
+      const body = await jsonBody(req);
+      const job: AIJob = { state: 'running', done: 0, total: 1 };
+      const previous = aiJobs.get(project.id);
+      aiJobs.set(project.id, job);
+      const restore = () => {
+        if (previous) aiJobs.set(project.id, previous);
+        else aiJobs.delete(project.id);
+      };
+      let planned: Awaited<ReturnType<typeof previewAI>>;
+      try {
+        planned = await previewAI(project.path);
+      } catch (e) {
+        restore();
+        throw e;
+      }
+      // Send only what the user saw and confirmed.
+      if (planned.preview.digest !== body.digest) {
+        restore();
+        return send(res, 409, {
+          error: 'Your code changed since the preview. Please check again.',
+        });
+      }
+      void executeAI(project.path, planned, (done, total) => {
+        job.done = done;
+        job.total = total;
+      }).then(
+        (review) => Object.assign(job, { state: 'done', review }),
+        (e: unknown) =>
+          Object.assign(job, {
+            state: 'failed',
+            error: e instanceof Error ? e.message : String(e),
+          }),
+      );
+      return send(res, 202, job);
+    }
     if ((action === '/fix/preview' || action === '/fix/apply') && method === 'POST') {
       const body = await jsonBody(req);
       const ids = Array.isArray(body.ids)

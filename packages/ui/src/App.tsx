@@ -93,12 +93,13 @@ export function App() {
             id={view.id}
             rules={ruleMap}
             onBack={() => setView({ name: 'projects' })}
+            onSettings={() => setView({ name: 'settings' })}
             notify={setToast}
           />
         ) : view.name === 'approvals' ? (
           <ApprovalsView notify={setToast} />
         ) : (
-          <SettingsView info={info} />
+          <SettingsView info={info} notify={setToast} />
         )}
       </main>
 

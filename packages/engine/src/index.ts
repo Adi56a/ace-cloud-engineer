@@ -6,6 +6,7 @@ export { type MarkdownOptions, renderMarkdown } from './report/markdown.js';
 export { renderSarif } from './report/sarif.js';
 export { renderText, type TextOptions } from './report/text.js';
 export { type FilePatch, getRule, RULES, type Rule } from './rules/index.js';
+export { SECRET_PATTERNS } from './rules/security.js';
 export { PILLARS, SEVERITIES, scoreFindings } from './score.js';
 export { ENGINE_VERSION } from './version.js';
 export { loadWorkspace, type Workspace } from './workspace.js';

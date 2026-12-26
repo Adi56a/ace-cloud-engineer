@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { agentBrief } from '@ace/ai';
 import {
   detectApp,
   ENGINE_VERSION,
@@ -68,6 +69,12 @@ const TOOLS = [
       },
     },
   },
+  {
+    name: 'ace_review_brief',
+    description:
+      'Get instructions and a prioritised file list for a deeper production review that YOU (the agent) perform after ace_check: authorization gaps, injection, trusted client input, data loss, unbounded cost. ACE itself calls no AI and sends nothing.',
+    inputSchema: { type: 'object', properties: { path: { type: 'string' } } },
+  },
 ] as const;
 
 type Args = Record<string, unknown>;
@@ -104,6 +111,8 @@ async function callTool(name: string, args: Args) {
         `${plan.diff}\n\n${plan.findingIds.length} finding(s) fixable. Nothing was written. Ask the user to run "ace fix --apply" to apply.`,
       );
     }
+    case 'ace_review_brief':
+      return text(await agentBrief(resolve(str(args.path, '.'))));
     default:
       return { ...text(`Unknown tool ${name}`), isError: true };
   }

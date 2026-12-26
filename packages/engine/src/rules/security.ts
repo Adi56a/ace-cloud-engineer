@@ -2,12 +2,12 @@ import { findEnvUsages, isKnownPublicKeyName, isPublicEnvName, isSecretEnvName }
 import { hasUseClient, isCode, isTestOrExample, lineAt, mask, stripJsComments } from '../source.js';
 import type { RawFinding, Rule } from './types.js';
 
-interface SecretPattern {
+export interface SecretPattern {
   label: string;
   re: RegExp;
 }
 
-const SECRET_PATTERNS: SecretPattern[] = [
+export const SECRET_PATTERNS: SecretPattern[] = [
   { label: 'AWS access key', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
   {
     label: 'GitHub token',

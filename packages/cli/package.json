@@ -16,6 +16,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@ace/ai": "workspace:*",
     "@ace/engine": "workspace:*",
     "@ace/safety": "workspace:*",
     "@ace/schemas": "workspace:*",
