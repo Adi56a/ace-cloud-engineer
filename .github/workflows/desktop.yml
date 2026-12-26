@@ -38,7 +38,10 @@ jobs:
           workspaces: apps/desktop/src-tauri -> target
       - name: Linux dependencies
         if: runner.os == 'Linux'
+        timeout-minutes: 15
         run: |
+          # A package mirror sometimes hangs: give up on it quickly and try again.
+          echo 'Acquire::Retries "5"; Acquire::http::Timeout "20"; Acquire::https::Timeout "20";' | sudo tee /etc/apt/apt.conf.d/80-ace-retries
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - name: Enable pnpm

@@ -143,12 +143,15 @@ resource "aws_lambda_function_url" "app" {
 }
 
 # Public function URLs need both permissions (InvokeFunctionUrl, and InvokeFunction via the URL only).
+# One after the other: AWS refuses two changes to a function at the same time (409 ResourceConflict),
+# and creating the URL above adds a permission as well.
 resource "aws_lambda_permission" "url" {
   statement_id           = "AllowPublicFunctionUrl"
   action                 = "lambda:InvokeFunctionUrl"
   function_name          = aws_lambda_function.app.function_name
   principal              = "*"
   function_url_auth_type = "NONE"
+  depends_on             = [aws_lambda_function_url.app]
 }
 
 resource "aws_lambda_permission" "invoke" {
@@ -156,6 +159,7 @@ resource "aws_lambda_permission" "invoke" {
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.app.function_name
   principal     = "*"
+  depends_on    = [aws_lambda_permission.url]
 }
 
 output "url" { value = trimsuffix(aws_lambda_function_url.app.function_url, "/") }
