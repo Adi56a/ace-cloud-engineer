@@ -36,11 +36,25 @@ interface Rule {
   title: string;
   severity: Diagnosis['severity'];
   test: RegExp;
-  cause: (m: RegExpMatchArray) => string;
+  cause: (m: RegExpMatchArray, lastError?: string) => string;
   fix: (m: RegExpMatchArray) => string;
 }
 
 const RULES: Rule[] = [
+  {
+    // Written by the Lambda Web Adapter, not by the app: it could not reach the app's process.
+    // Must come before the database rule, because it also says "Connection refused".
+    id: 'app-stopped',
+    title: 'The app stopped while visitors were using it',
+    severity: 'critical',
+    test: /Lambda runtime invoke\{.*(?:IncompleteMessage|ConnectionRefused|ConnectionReset)/,
+    cause: (_m, lastError) =>
+      lastError
+        ? `An error that nothing handled ended the whole app: ${lastError}`
+        : 'The app process ended, so requests got an error page until AWS started it again.',
+    fix: () =>
+      'Find the file and line named above (or the last error in the log) and handle that error with try/catch, so one bad request cannot stop the app for everyone.',
+  },
   {
     id: 'missing-module',
     title: 'A package is missing from the deployed app',
@@ -119,11 +133,21 @@ const RULES: Rule[] = [
   },
 ];
 
+const SYMPTOMS = new Set(['crash-on-start', 'app-stopped']);
+
 /** Groups log lines by known failure patterns; the most severe come first. */
 export function diagnose(lines: LogLine[], deploys: DeployRecord[] = []): Diagnosis[] {
   const found = new Map<string, Diagnosis>();
   const sorted = [...lines].sort((a, b) => a.at - b.at);
+  let lastError: { at: number; text: string; place?: string } | undefined;
   for (const line of sorted) {
+    const text = line.message.trim();
+    if (/^(?:Uncaught )?[\w.]*(?:Error|Exception)(?: \[\w+\])?: \S/.test(text))
+      lastError = { at: line.at, text: text.split('\n')[0]?.slice(0, 200) ?? '' };
+    if (lastError && !lastError.place && !text.includes('node_modules')) {
+      const place = /\bat .*?\/app\/([^\s):]+:\d+)/.exec(text)?.[1];
+      if (place) lastError.place = place;
+    }
     for (const rule of RULES) {
       const m = line.message.match(rule.test);
       if (!m) continue;
@@ -135,7 +159,12 @@ export function diagnose(lines: LogLine[], deploys: DeployRecord[] = []): Diagno
         found.set(rule.id, {
           id: rule.id,
           title: rule.title,
-          cause: rule.cause(m),
+          cause: rule.cause(
+            m,
+            lastError && line.at - lastError.at < 60_000
+              ? `${lastError.text}${lastError.place ? ` (${lastError.place})` : ''}`
+              : undefined,
+          ),
           fix: rule.fix(m),
           severity: rule.severity,
           count: 1,
@@ -152,7 +181,7 @@ export function diagnose(lines: LogLine[], deploys: DeployRecord[] = []): Diagno
     (a, b) =>
       rank[a.severity] - rank[b.severity] ||
       // A crash is a symptom: show a known cause (missing package, setting...) before it.
-      Number(a.id === 'crash-on-start') - Number(b.id === 'crash-on-start') ||
+      Number(SYMPTOMS.has(a.id)) - Number(SYMPTOMS.has(b.id)) ||
       b.count - a.count,
   );
   for (const d of result) d.likelyDeploy = deployBefore(d.firstAt, deploys);

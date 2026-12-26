@@ -5,7 +5,7 @@ import { runCheck } from '@ace/engine';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cloneRepo } from './github.js';
 import { createSample } from './sample.js';
-import { shipWrite } from './wizard.js';
+import { isConnected, shipWrite } from './wizard.js';
 
 let dir: string;
 beforeEach(async () => {
@@ -52,5 +52,15 @@ describe('deploy wizard', () => {
     const path = await createSample(dir);
     await expect(shipWrite(path, { planHash: 'old' })).rejects.toThrow(/changed since/);
     await expect(shipWrite(path, {})).rejects.toThrow(/changed since/);
+  });
+
+  it('shows AWS as connected only while the setup exists', async () => {
+    const file = join(dir, 'infra/bootstrap/terraform.tfstate');
+    expect(await isConnected(dir)).toBe(false);
+    await mkdir(join(dir, 'infra/bootstrap'), { recursive: true });
+    await writeFile(file, JSON.stringify({ resources: [{ mode: 'managed' }] }));
+    expect(await isConnected(dir)).toBe(true);
+    await writeFile(file, JSON.stringify({ resources: [] }));
+    expect(await isConnected(dir)).toBe(false);
   });
 });

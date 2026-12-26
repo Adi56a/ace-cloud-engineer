@@ -163,7 +163,12 @@ export function ShipWizard({ id, score }: { id: string; score: number }) {
         </div>
       </Step>
 
-      <Step n={5} title="Go live" done={false}>
+      <Step n={5} title="Go live" done={view.url !== null}>
+        {view.url && (
+          <p className="mb-2 rounded-lg bg-green-50 px-3 py-2 text-green-900">
+            Your app is live at <b className="break-all select-all">{view.url}</b>
+          </p>
+        )}
         <p>
           Commit and push the new files to <code>main</code>. GitHub builds the app, puts it live,
           checks that it works and goes back to the last good version if it does not.
@@ -179,6 +184,13 @@ export function ShipWizard({ id, score }: { id: string; score: number }) {
         </pre>
         {view.repo && (
           <p className="mt-2 text-xs text-slate-500">Watch it at github.com/{view.repo}/actions</p>
+        )}
+        {view.connected && !view.url && (
+          <div className="mt-3">
+            <Button onClick={() => void load()} disabled={busy !== null}>
+              Is it live yet?
+            </Button>
+          </div>
         )}
       </Step>
 
@@ -225,7 +237,7 @@ export function ShipWizard({ id, score }: { id: string; score: number }) {
             <div className="border-b border-slate-200 p-4 font-semibold">
               Make these changes in your AWS account?
             </div>
-            <pre className="flex-1 overflow-auto p-4 font-mono text-xs whitespace-pre-wrap">
+            <pre className="flex-1 overflow-auto p-4 font-mono text-xs break-words whitespace-pre-wrap">
               {preview.output}
             </pre>
             <div className="flex justify-end gap-2 border-t border-slate-200 p-4">

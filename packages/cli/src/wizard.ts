@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { ShipPlan } from '@ace/ship';
 import { connect } from './connect.js';
@@ -15,6 +16,8 @@ export interface ShipView {
   written: boolean;
   /** The one-time AWS and GitHub setup was done from this computer. */
   connected: boolean;
+  /** Address of the live app, if it is deployed. */
+  url: string | null;
 }
 
 const LOGIN: Record<Tool, string[]> = {
@@ -28,6 +31,38 @@ async function toolState(tool: Tool): Promise<'ready' | 'signed-out' | 'missing'
   return r.missing ? 'missing' : r.ok ? 'ready' : 'signed-out';
 }
 
+/** The setup state lists the created resources; it is empty again after `ace destroy --all`. */
+export async function isConnected(root: string): Promise<boolean> {
+  return (await setupState(root)).resources?.some((r) => r.mode === 'managed') ?? false;
+}
+
+interface TofuState {
+  resources?: { mode?: string }[];
+  outputs?: Record<string, { value?: unknown } | undefined>;
+}
+
+async function setupState(root: string): Promise<TofuState> {
+  try {
+    return JSON.parse(await readFile(join(root, 'infra/bootstrap/terraform.tfstate'), 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+/** The deploy workflow keeps its state in the user's own bucket; only the address is used here. */
+async function liveUrl(root: string): Promise<string | null> {
+  const bucket = (await setupState(root)).outputs?.state_bucket?.value;
+  if (typeof bucket !== 'string') return null;
+  const r = await runTool('aws', ['s3', 'cp', `s3://${bucket}/ace/app.tfstate`, '-']);
+  if (!r.ok) return null; // nothing deployed yet
+  try {
+    const url = (JSON.parse(r.stdout) as TofuState).outputs?.url?.value;
+    return typeof url === 'string' ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function shipView(path: string): Promise<ShipView> {
   const root = resolve(path);
   const [{ plan }, repo, aws, gh, tofu] = await Promise.all([
@@ -37,6 +72,7 @@ export async function shipView(path: string): Promise<ShipView> {
     toolState('gh'),
     toolState('tofu'),
   ]);
+  const connected = await isConnected(root);
   return {
     plan,
     repo: repo ?? null,
@@ -44,7 +80,8 @@ export async function shipView(path: string): Promise<ShipView> {
     written:
       existsSync(join(root, 'infra/bootstrap/main.tf')) &&
       existsSync(join(root, '.github/workflows/ace-deploy.yml')),
-    connected: existsSync(join(root, 'infra/bootstrap/terraform.tfvars')),
+    connected,
+    url: connected && aws === 'ready' ? await liveUrl(root) : null,
   };
 }
 

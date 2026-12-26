@@ -119,6 +119,7 @@ export interface ShipView {
   tools: Record<'aws' | 'gh' | 'tofu', ToolState>;
   written: boolean;
   connected: boolean;
+  url: string | null;
 }
 export interface DiagnoseResult {
   app: string;

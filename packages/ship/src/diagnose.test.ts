@@ -66,6 +66,26 @@ describe('diagnose', () => {
     expect(out.map((d) => d.id)).toEqual(['missing-module', 'crash-on-start']);
   });
 
+  it('names the error that stopped the app, not a database (real Lambda log)', () => {
+    const adapter = (kind: string) =>
+      `ERROR Lambda runtime invoke{requestId="59c4"}: lambda_runtime::layers::panic: hyper_util::client::legacy::Error(${kind})`;
+    const found = diagnose(
+      [
+        "app.get('/crash', () => setTimeout(() => { throw new Error('Crash on purpose'); }, 10));",
+        'Error: Crash on purpose',
+        'at Timeout._onTimeout (/app/server.js:6:50)',
+        'at listOnTimeout (node:internal/timers:585:17)',
+        'Node.js v22.24.0',
+        adapter('SendRequest, hyper::Error(IncompleteMessage)'),
+        adapter(
+          'Connect, ConnectError("tcp connect error", Os { code: 111, kind: ConnectionRefused, message: "Connection refused" })',
+        ),
+      ].map((message, i) => ({ at: 1000 + i, message })),
+    );
+    expect(found.map((d) => [d.id, d.count])).toEqual([['app-stopped', 2]]);
+    expect(found[0]?.cause).toContain('Error: Crash on purpose (server.js:6)');
+  });
+
   it('returns nothing for healthy logs', () => {
     expect(diagnose([line(0, 'listening on 8080'), line(1, 'GET /api/health 200')])).toEqual([]);
   });
