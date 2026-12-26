@@ -12,6 +12,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "npm-package": "node scripts/build-npm.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests"
   },
@@ -23,5 +24,8 @@
     "@ace/ship": "workspace:*",
     "@ace/ui": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

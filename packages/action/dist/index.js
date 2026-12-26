@@ -900,9 +900,9 @@ var require_ignore = __commonJS({
 
 // src/index.ts
 import { execFile } from "node:child_process";
-import { appendFile, mkdtemp, readFile as readFile3, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile as readFile3, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join as join3, resolve as resolve2 } from "node:path";
+import { dirname, join as join3, resolve as resolve2 } from "node:path";
 
 // ../engine/dist/check.js
 import { resolve } from "node:path";
@@ -38228,6 +38228,24 @@ async function isSuppressed(ws, ruleId, f) {
   return [lines[f.line - 1], lines[f.line - 2]].some((l) => l !== void 0 && new RegExp(`ace-ignore\\s+${ruleId}\\b`).test(l));
 }
 
+// ../engine/dist/report/badge.js
+function renderBadge(report) {
+  const { score } = report;
+  const color = score >= 80 ? "#15803d" : score >= 60 ? "#b45309" : "#b91c1c";
+  const value = `${score}/100`;
+  const left = 78;
+  const right = value.length * 7 + 12;
+  const w = left + right;
+  const label = `ACE check: ${value}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="20" role="img" aria-label="${label}">
+  <title>${label}</title>
+  <clipPath id="r"><rect width="${w}" height="20" rx="3"/></clipPath>
+  <g clip-path="url(#r)"><rect width="${left}" height="20" fill="#334155"/><rect x="${left}" width="${right}" height="20" fill="${color}"/></g>
+  <g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle"><text x="${left / 2}" y="14">ACE check</text><text x="${left + right / 2}" y="14">${value}</text></g>
+</svg>
+`;
+}
+
 // ../engine/dist/report/markdown.js
 var ICON = { critical: "\u{1F534}", high: "\u{1F7E3}", medium: "\u{1F7E0}", low: "\u{1F535}", info: "\u26AA" };
 function renderMarkdown(report, opts = {}) {
@@ -38406,6 +38424,11 @@ async function main() {
   }
   const { report } = await runCheck(resolve2(workspace, subdir), { online: ONLINE });
   await writeFile(sarifFile, renderSarif(report), "utf8");
+  const badge = input2("badge-file", "");
+  if (badge) {
+    await mkdir(dirname(resolve2(workspace, badge)), { recursive: true });
+    await writeFile(resolve2(workspace, badge), renderBadge(report), "utf8");
+  }
   const event = await readEvent();
   const pr = event.pull_request;
   const base = pr ? await checkBase(workspace, pr.base.sha, subdir) : null;

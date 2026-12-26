@@ -42,6 +42,15 @@ async fn engine_info(engine: tauri::State<'_, Engine>) -> Result<EngineInfo, Str
     Err("The ACE engine did not start in time.".into())
 }
 
+/// Stops the engine before an update, because Windows cannot replace a running program.
+#[tauri::command]
+fn stop_engine(engine: tauri::State<'_, Engine>) -> Result<(), String> {
+    if let Some(child) = engine.child.lock().map_err(|e| e.to_string())?.take() {
+        child.kill().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 fn start_engine(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let (mut rx, child) = app.shell().sidecar("ace")?.args(["serve", "--desktop"]).spawn()?;
     *app.state::<Engine>().child.lock().unwrap() = Some(child);
@@ -88,8 +97,11 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Engine::default())
-        .invoke_handler(tauri::generate_handler![engine_info])
+        .invoke_handler(tauri::generate_handler![engine_info, stop_engine])
         .setup(|app| {
             start_engine(app.handle())?;
 

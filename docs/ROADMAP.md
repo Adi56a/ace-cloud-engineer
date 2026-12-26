@@ -45,8 +45,8 @@
 **Validation: 🟡 kit ready, founder action needed**
 
 - 🟡 Interview 20 target users: guide in `docs/research/interview-guide.md`, log in `docs/research/interviews-log.md`.
-- 🟡 Collect 30+ real AI-built repos and review them: log in `docs/research/corpus-log.md`.
-- ✅ Production Readiness Standard v0 drafted (25 rules): `docs/standard/README.md`. 🟡 Re-rank it by corpus frequency.
+- ✅ 51 public repos with marks of AI coding tools scanned and the findings reviewed (2026-12-26): `docs/research/corpus-log.md`.
+- ✅ Production Readiness Standard v0.2 (25 rules), adjusted to what the repos showed: `docs/standard/README.md`.
 
 **Exit criteria:** a written list of the top 10 problems, with evidence of frequency. Change the plan if they differ from our assumptions.
 
@@ -58,14 +58,15 @@
 
 - ✅ `packages/schemas`: App Model, Service, Finding, CheckReport (Zod).
 - ✅ `packages/engine`: workspace loader (.gitignore + `.aceignore`, no symlinks, size caps), detectors (Next.js, Node/Express/Fastify, Vite static, FastAPI/Python; pnpm/npm/yarn workspaces and `frontend/`/`backend/`/`apps/*` layouts), env-var usage detection, rules engine, score, text/JSON/SARIF/HTML reports.
-- ✅ **11 rules** implemented (5 security, 4 configuration, 2 reliability), with 5 of them auto-fixable.
+- ✅ **25 rules** in five pillars (11 until 2026-12-26).
 - ✅ `packages/cli`: `ace check | fix | explain | detect | ui | mcp`; `--fail-on` for CI; `ace fix --apply | --branch | --pr` (PR via `gh`).
 - ✅ `packages/ui` + **`ace ui`**: score gauge, pillar cards, findings with plain-language explanations, diff preview, one-click apply. Local only, with a one-time token and Host/Origin checks.
 - ✅ `ace mcp`: tools `ace_check`, `ace_explain`, `ace_detect`, `ace_fix_preview` (no write tool by design).
 - ✅ Standalone binaries via Bun for 5 platforms, built in CI (`binaries` job).
 - ✅ Eval corpus: 5 fixture apps with expected findings, plus auto-fix verification; 19 tests.
 - ✅ Optional AI review (`packages/ai`, `ace ai`, AI review tab): local Ollama, Claude or any OpenAI-compatible service. See `progress.md` for measured quality.
-- ⏳ Remaining: grow to 25+ rules (corpus-driven), OSV dependency audit (`--online`), client-bundle secret scan, AST-based analysis (tree-sitter) instead of lexical heuristics, npm publish, docs site, README badge.
+- ✅ Package check (`--online`, osv.dev), secrets in built websites, syntax-tree analysis (`@babel/parser` instead of tree-sitter: no native files to ship), README badge (`ace badge`).
+- 🟡 Built, not published: npm package (`pnpm --filter @ace/cli npm-package`), MCP registry entry, docs site (`site/`, workflow `site.yml`). Publishing needs the founder's accounts and decision.
 
 **Launch:** open-source on GitHub; post on developer communities; publish the MCP server to registries; write "production checklist for AI-built Next.js apps".
 
@@ -75,7 +76,7 @@
 
 ## 5. Stage 2 — ACE Desktop Beta + Guard (Weeks 10–17) — no server
 
-> **Status (2026-12-21): core engineering done.** Desktop app code, Guard Action, project list + local score history, and installer CI are built. Not done yet: installers actually built and smoke-tested on CI (needs the repo pushed to GitHub), GitHub repo picker / OAuth, notifications, auto-updater, usability tests. See `progress.md`.
+> **Status (2026-12-27): features built, beta not published.** GitHub import, welcome screen with a sample app, notifications and signed auto-updates were added. Two changes from the plan: GitHub sign-in uses the GitHub CLI's login instead of an ACE OAuth app (nothing to register, and ACE never sees the token), and updates cannot be proven until a second release exists. Still open: usability tests with 5 people.
 
 **Build — Desktop (weeks 10–13):**
 
@@ -98,7 +99,7 @@
 
 ## 6. Stage 3 — Ship to AWS (Weeks 18–27)
 
-> **Status (2026-12-22): built and tested on real AWS.** Lambda tier (secrets, health check, automatic rollback, alerts, deploy records), static sites (S3 + CloudFront), DynamoDB database option, local approvals and audit log, 30-app deploy corpus in CI. A deploy from a separate repository works end to end. Remaining for the proof gate: real users. App Runner was replaced by Lambda (new AWS accounts cannot create App Runner services). See `progress.md`.
+> **Status (2026-12-22): built and tested on real AWS.** Lambda tier (secrets, health check, automatic rollback, alerts, deploy records), static sites (S3 + CloudFront), DynamoDB database option, local approvals and audit log, 30-app deploy corpus in CI. A deploy from a separate repository works end to end. The desktop wizard ("Go live" tab) was added on 2026-12-27. **RDS Postgres is left out for now:** it runs, and costs money, all day even for an app nobody uses, which breaks the $0 rule. Apps that need Postgres use a hosted database through a secret. Remaining for the proof gate: real users. App Runner was replaced by Lambda (new AWS accounts cannot create App Runner services). See `progress.md`.
 
 **Safety foundation first (weeks 18–20), no server:**
 

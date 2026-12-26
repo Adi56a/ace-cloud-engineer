@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ApprovalsView } from './ApprovalsView';
 import { api, type Info, type RuleInfo } from './api';
+import { type AppUpdate, findUpdate, isDesktop, notifySystem } from './desktop';
 import { ProjectsView } from './ProjectsView';
 import { ProjectView } from './ProjectView';
 import { SettingsView } from './SettingsView';
@@ -42,6 +43,26 @@ export function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  const [update, setUpdate] = useState<AppUpdate | null>(null);
+  const connected = info !== null;
+  useEffect(() => {
+    if (!isDesktop || !connected) return;
+    // No internet or no release yet: the app works the same without an update.
+    findUpdate().then(setUpdate, (e: unknown) => console.warn('Update check failed', e));
+    let known: Set<string> | null = null;
+    const look = async () => {
+      const pending = (await api.requests()).filter((r) => r.status === 'pending' && !r.expired);
+      for (const r of pending)
+        if (known && !known.has(r.id))
+          await notifySystem('ACE needs your approval', `${r.type}: ${r.target}`);
+      known = new Set(pending.map((r) => r.id));
+    };
+    const run = () => void look().catch((e: unknown) => console.warn('Approval check failed', e));
+    run();
+    const t = setInterval(run, 30_000);
+    return () => clearInterval(t);
+  }, [connected]);
+
   const ruleMap = useMemo(() => new Map(rules.map((r) => [r.id, r])), [rules]);
 
   return (
@@ -82,6 +103,23 @@ export function App() {
         </div>
       </nav>
 
+      {update && (
+        <div className="bg-indigo-600 px-5 py-2 text-center text-sm text-white">
+          ACE {update.version} is available.{' '}
+          <button
+            type="button"
+            className="font-semibold underline"
+            onClick={() => {
+              setToast('Downloading the update. ACE restarts when it is ready.');
+              setUpdate(null);
+              update.install().catch((e: unknown) => setToast(`The update failed: ${String(e)}`));
+            }}
+          >
+            Install and restart
+          </button>
+        </div>
+      )}
+
       <main className="mx-auto max-w-5xl px-5 py-8">
         {error ? (
           <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">{error}</div>
@@ -107,7 +145,7 @@ export function App() {
         <button
           type="button"
           onClick={() => setToast(null)}
-          className="fixed right-5 bottom-5 z-20 max-w-md rounded-xl bg-slate-900 px-4 py-3 text-left text-sm text-white shadow-lg"
+          className="fixed right-5 bottom-5 z-20 max-w-md rounded-xl break-words bg-slate-900 px-4 py-3 text-left text-sm text-white shadow-lg"
         >
           {toast}
         </button>

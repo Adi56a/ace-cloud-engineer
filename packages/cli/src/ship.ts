@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { detectApp, loadWorkspace } from '@ace/engine';
+import { type DetectedApp, detectApp, loadWorkspace } from '@ace/engine';
 import { sha256 } from '@ace/safety';
 import { bundleShip, planShip, type ShipPlan } from '@ace/ship';
 import { originRepository } from './git.js';
@@ -55,14 +55,64 @@ export function renderPlan(plan: ShipPlan): string {
   return L.join('\n');
 }
 
-/** `ace ship [path]`: plan + cost table; `--write` adds Dockerfile, infra/ and the deploy workflow to the repo. */
-export async function cmdShip(path: string, flags: ShipFlags): Promise<number> {
+export interface PlannedShip {
+  root: string;
+  app: DetectedApp;
+  plan: ShipPlan;
+}
+
+export async function makePlan(
+  path: string,
+  flags: Pick<ShipFlags, 'name' | 'region'> = {},
+): Promise<PlannedShip> {
   const root = resolve(path);
   const app = await detectApp(await loadWorkspace(root));
-  const plan = planShip(app, {
-    appName: flags.name,
-    region: flags.region,
+  return { root, app, plan: planShip(app, { appName: flags.name, region: flags.region }) };
+}
+
+/** Adds the deployment files to the project. Existing files are never overwritten. */
+export async function writeBundle(
+  { root, app, plan }: PlannedShip,
+  repo: string,
+  how: string,
+): Promise<{ written: string[]; kept: string[] }> {
+  if (plan.blockers.length) throw new Error(plan.blockers.join(' '));
+  const svc = app.services.find((s) => s.name === plan.service.name);
+  const ids = await githubIds(repo);
+  const patches = bundleShip(plan, {
+    githubRepository: repo,
+    packageManager: svc?.service.packageManager,
+    githubOwnerId: ids?.owner,
+    githubRepositoryId: ids?.repo,
   });
+  const fresh = patches.filter((p) => !existsSync(join(root, p.path)));
+  const kept = patches.filter((p) => !fresh.includes(p)).map((p) => p.path);
+  const written = await runApproved(
+    {
+      type: 'ship.bundle',
+      environment: 'local',
+      target: root,
+      params: { files: Math.max(1, fresh.length) },
+      planHash: sha256(fresh.map((p) => `${p.path}\n${p.after}`).join('\n')),
+      reason: `${how} (plan ${plan.planHash.slice(0, 12)})`,
+    },
+    async () => {
+      for (const p of fresh) {
+        const file = resolve(root, p.path);
+        if (!file.startsWith(root)) throw new Error(`Unsafe path ${p.path}`);
+        await mkdir(dirname(file), { recursive: true });
+        await writeFile(file, p.after, { encoding: 'utf8', flag: 'wx' });
+      }
+      return fresh.map((p) => p.path);
+    },
+  );
+  return { written, kept };
+}
+
+/** `ace ship [path]`: plan + cost table; `--write` adds Dockerfile, infra/ and the deploy workflow to the repo. */
+export async function cmdShip(path: string, flags: ShipFlags): Promise<number> {
+  const planned = await makePlan(path, flags);
+  const { root, plan } = planned;
   if (flags.json) {
     out(JSON.stringify(plan, null, 2));
     return plan.blockers.length ? 1 : 0;
@@ -82,37 +132,9 @@ export async function cmdShip(path: string, flags: ShipFlags): Promise<number> {
     process.stderr.write('Could not find the GitHub repository. Pass --repo owner/name.\n');
     return 2;
   }
-  const svc = app.services.find((s) => s.name === plan.service.name);
-  const ids = await githubIds(repo);
-  const patches = bundleShip(plan, {
-    githubRepository: repo,
-    packageManager: svc?.service.packageManager,
-    githubOwnerId: ids?.owner,
-    githubRepositoryId: ids?.repo,
-  });
-  const fresh = patches.filter((p) => !existsSync(join(root, p.path)));
-  const kept = patches.filter((p) => !fresh.includes(p));
-  const written = await runApproved(
-    {
-      type: 'ship.bundle',
-      environment: 'local',
-      target: root,
-      params: { files: Math.max(1, fresh.length) },
-      planHash: sha256(fresh.map((p) => `${p.path}\n${p.after}`).join('\n')),
-      reason: `ace ship --write (plan ${plan.planHash.slice(0, 12)})`,
-    },
-    async () => {
-      for (const p of fresh) {
-        const file = resolve(root, p.path);
-        if (!file.startsWith(root)) throw new Error(`Unsafe path ${p.path}`);
-        await mkdir(dirname(file), { recursive: true });
-        await writeFile(file, p.after, { encoding: 'utf8', flag: 'wx' });
-      }
-      return fresh.map((p) => p.path);
-    },
-  );
+  const { written, kept } = await writeBundle(planned, repo, 'ace ship --write');
   out(`\nWrote: ${written.join(', ') || 'nothing new'}`);
-  if (kept.length) out(`Kept your existing: ${kept.map((p) => p.path).join(', ')}`);
+  if (kept.length) out(`Kept your existing: ${kept.join(', ')}`);
   out(`
 Still nothing exists in AWS. To go live (you run these, with your own AWS login):
   1. ace connect          (shows the one-time AWS and GitHub setup; ~$0, storage and IAM only)

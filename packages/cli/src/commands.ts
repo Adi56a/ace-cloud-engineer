@@ -1,5 +1,5 @@
-import { writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import {
   applyFixes,
   detectApp,
@@ -7,6 +7,7 @@ import {
   loadWorkspace,
   planFixes,
   RULES,
+  renderBadge,
   renderHtml,
   renderSarif,
   renderText,
@@ -65,6 +66,24 @@ export async function cmdCheck(path: string, flags: CheckFlags): Promise<number>
     const threshold = SEVERITIES.indexOf(flags.failOn as Severity);
     if (report.findings.some((f) => SEVERITIES.indexOf(f.severity) <= threshold)) return 1;
   }
+  return 0;
+}
+
+/** `ace badge [path]`: writes .ace/badge.svg and shows the line for the README. */
+export async function cmdBadge(path: string): Promise<number> {
+  const root = resolve(path);
+  const { report } = await runCheck(root);
+  if (report.notes?.length) {
+    err(report.notes.join('\n'));
+    return 1;
+  }
+  await mkdir(join(root, '.ace'), { recursive: true });
+  await writeFile(join(root, '.ace/badge.svg'), renderBadge(report), 'utf8');
+  out(`Wrote .ace/badge.svg (${report.score}/100). Add this line to your README and commit both:
+
+![ACE check](.ace/badge.svg)
+
+Run it again after changes, or let ACE Guard refresh the file (badge-file: .ace/badge.svg).`);
   return 0;
 }
 

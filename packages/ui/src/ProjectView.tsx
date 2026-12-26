@@ -11,6 +11,7 @@ import {
   scoreColor,
   verdict,
 } from './components';
+import { ShipWizard } from './ShipWizard';
 
 export function ProjectView({
   id,
@@ -31,7 +32,7 @@ export function ProjectView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ ids: string[]; result: FixPreview } | null>(null);
-  const [tab, setTab] = useState<'issues' | 'ai' | 'history'>('issues');
+  const [tab, setTab] = useState<'issues' | 'ai' | 'ship' | 'history'>('issues');
 
   // Remembered on this computer so the score does not jump between scans.
   const [online, setOnline] = useState(() => localStorage.getItem('ace-online') === '1');
@@ -174,7 +175,7 @@ export function ProjectView({
 
           <div className="mt-8 mb-3 flex items-center justify-between gap-2">
             <div className="flex gap-1 rounded-lg bg-slate-200 p-1 text-sm">
-              {(['issues', 'ai', 'history'] as const).map((t) => (
+              {(['issues', 'ai', 'ship', 'history'] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
@@ -185,7 +186,9 @@ export function ProjectView({
                     ? `Issues (${report.findings.length})`
                     : t === 'ai'
                       ? 'AI review'
-                      : 'History'}
+                      : t === 'ship'
+                        ? 'Go live'
+                        : 'History'}
                 </button>
               ))}
             </div>
@@ -198,6 +201,8 @@ export function ProjectView({
 
           {tab === 'ai' ? (
             <AIReviewView id={id} onSettings={onSettings} />
+          ) : tab === 'ship' ? (
+            <ShipWizard id={id} score={report.score} />
           ) : tab === 'issues' ? (
             <div className="space-y-3">
               {groups.length === 0 && (

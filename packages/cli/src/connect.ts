@@ -13,7 +13,8 @@ const OIDC_HOST = 'token.actions.githubusercontent.com';
 const OIDC_ADDRESS = 'module.bootstrap.aws_iam_openid_connect_provider.github[0]';
 const PLAN_FILE = 'ace-connect.tfplan';
 
-const out = (s = '') => process.stdout.write(`${s}\n`);
+type Say = (line?: string) => void;
+const print: Say = (s = '') => void process.stdout.write(`${s}\n`);
 
 export interface PlannedChange {
   address: string;
@@ -46,7 +47,8 @@ export function shouldCreateProvider(state: string[], accountProviders: string[]
  */
 export async function cmdConnect(path: string, flags: ConnectFlags): Promise<number> {
   try {
-    return await connect(resolve(path), flags.yes === true);
+    await connect(resolve(path), { yes: flags.yes === true });
+    return 0;
   } catch (e) {
     if (!(e instanceof ToolError)) throw e;
     process.stderr.write(`ace connect: ${e.message}\n`);
@@ -54,7 +56,17 @@ export async function cmdConnect(path: string, flags: ConnectFlags): Promise<num
   }
 }
 
-async function connect(root: string, yes: boolean): Promise<number> {
+export interface ConnectOptions {
+  yes: boolean;
+  /** Digest of the changes the person saw; a different plan is refused. */
+  seen?: string | undefined;
+  say?: Say | undefined;
+}
+
+export async function connect(
+  root: string,
+  { yes, seen, say: out = print }: ConnectOptions,
+): Promise<{ digest: string; connected: boolean }> {
   const dir = join(root, 'infra/bootstrap');
   const mainFile = join(dir, 'main.tf');
   if (!existsSync(mainFile))
@@ -114,6 +126,10 @@ async function connect(root: string, yes: boolean): Promise<number> {
       await must('tofu', ['show', '-json', PLAN_FILE], 'Could not read the plan.', opts),
     );
 
+    const digest = sha256(JSON.stringify([identity.Account, repo, changes]));
+    if (seen !== undefined && seen !== digest)
+      throw new ToolError('The planned changes are different now. Look at them again first.');
+
     out(`\nAWS account ${identity.Account}, GitHub repository ${repo}`);
     if (identity.Arn.endsWith(':root'))
       out(
@@ -134,7 +150,7 @@ async function connect(root: string, yes: boolean): Promise<number> {
       );
     if (!yes) {
       out('\nNothing was changed. To go ahead: ace connect --yes');
-      return 0;
+      return { digest, connected: false };
     }
 
     await runApproved(
@@ -144,7 +160,7 @@ async function connect(root: string, yes: boolean): Promise<number> {
         target: repo,
         params: { resources: changes.length },
         planHash: sha256(JSON.stringify(changes)),
-        reason: 'ace connect --yes',
+        reason: seen === undefined ? 'ace connect --yes' : 'Confirmed in the ACE app',
       },
       async () => {
         // The saved plan holds the value already; OpenTofu refuses the plan if this file repeats it.
@@ -182,11 +198,11 @@ async function connect(root: string, yes: boolean): Promise<number> {
         }
       },
     );
+    out(
+      '\nConnected. Commit and push to main: GitHub builds, deploys, checks health and rolls back.',
+    );
+    return { digest, connected: true };
   } finally {
     await rm(join(dir, PLAN_FILE), { force: true });
   }
-  out(
-    '\nConnected. Commit and push to main: GitHub builds, deploys, checks health and rolls back.',
-  );
-  return 0;
 }

@@ -47,6 +47,18 @@ jobs:
         run: pnpm build
       - name: CLI smoke test
         run: node packages/cli/dist/index.js --version
+      - name: npm package works outside this repository
+        run: |
+          pnpm --filter @ace/cli npm-package
+          here="$PWD"
+          tgz="$(cd packages/cli/npm && npm pack --silent)"
+          mkdir "$RUNNER_TEMP/try" && cp "packages/cli/npm/$tgz" "$RUNNER_TEMP/try/ace.tgz"
+          cd "$RUNNER_TEMP/try"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund ./ace.tgz
+          npx ace check "$here/evals/corpus/safe-data" --fail-on low
+      - name: Docs site builds
+        run: node site/build.mjs
 
   binaries:
     name: Standalone binaries

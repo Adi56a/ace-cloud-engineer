@@ -97,41 +97,58 @@ export function renderDiagnoses(app: string, hours: number, n: number, found: Di
   return L.join('\n');
 }
 
-export async function cmdDiagnose(path: string, flags: DiagnoseFlags): Promise<number> {
+export interface DiagnoseResult {
+  app: string;
+  region: string;
+  hours: number;
+  /** null: the app has no logs yet. */
+  lines: number | null;
+  findings: Diagnosis[];
+}
+
+/** Reads the logs and looks for known failures. Throws an Error with a message for the user. */
+export async function diagnoseApp(path: string, flags: DiagnoseFlags): Promise<DiagnoseResult> {
   const dir = resolve(path);
   const shipped = shippedApp(dir);
   const app = flags.name ?? shipped.name;
-  if (!app) {
-    process.stderr.write(
-      'ace diagnose: no app name. Run it in a repo set up with `ace ship --write`, or pass --name.\n',
+  if (!app)
+    throw new UsageError(
+      'no app name. Run it in a repo set up with `ace ship --write`, or pass --name.',
     );
-    return 2;
-  }
   const region = flags.region ?? shipped.region ?? 'us-east-1';
   const hours = Number(flags.since ?? '24');
-  if (!(hours > 0 && hours <= 24 * 14)) {
-    process.stderr.write('ace diagnose: --since must be between 1 and 336 hours.\n');
-    return 2;
-  }
+  if (!(hours > 0 && hours <= 24 * 14))
+    throw new UsageError('--since must be between 1 and 336 hours.');
   let lines: LogLine[];
   try {
     lines = await fetchLogs(app, region, Date.now() - hours * 3_600_000);
   } catch (e) {
     const msg = String((e as { stderr?: string }).stderr || (e as Error).message);
-    if (/ResourceNotFoundException/.test(msg)) {
-      out(`No logs for ace-${app} in ${region} yet (the app has not run, or it was deleted).`);
-      return 0;
-    }
-    process.stderr.write(
-      `ace diagnose: could not read logs with the AWS CLI. Sign in first (aws login).\n${msg.trim()}\n`,
+    if (/ResourceNotFoundException/.test(msg))
+      return { app, region, hours, lines: null, findings: [] };
+    throw new Error(
+      `could not read logs with the AWS CLI. Sign in first (aws login).\n${msg.trim()}`,
     );
-    return 1;
   }
-  const found = diagnose(lines, deployRecords(dir));
+  return { app, region, hours, lines: lines.length, findings: diagnose(lines, deployRecords(dir)) };
+}
+
+class UsageError extends Error {}
+
+export async function cmdDiagnose(path: string, flags: DiagnoseFlags): Promise<number> {
+  let r: DiagnoseResult;
+  try {
+    r = await diagnoseApp(path, flags);
+  } catch (e) {
+    process.stderr.write(`ace diagnose: ${e instanceof Error ? e.message : String(e)}\n`);
+    return e instanceof UsageError ? 2 : 1;
+  }
+  if (r.lines === null) {
+    out(`No logs for ace-${r.app} in ${r.region} yet (the app has not run, or it was deleted).`);
+    return 0;
+  }
   out(
-    flags.json
-      ? JSON.stringify({ app, region, hours, lines: lines.length, findings: found }, null, 2)
-      : renderDiagnoses(app, hours, lines.length, found),
+    flags.json ? JSON.stringify(r, null, 2) : renderDiagnoses(r.app, r.hours, r.lines, r.findings),
   );
-  return found.some((d) => d.severity === 'critical') ? 3 : 0;
+  return r.findings.some((d) => d.severity === 'critical') ? 3 : 0;
 }

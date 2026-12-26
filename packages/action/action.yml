@@ -23,6 +23,9 @@ inputs:
   sarif-file:
     description: Where to write SARIF results (upload them with github/codeql-action/upload-sarif).
     default: ace-results.sarif
+  badge-file:
+    description: Write a score badge (SVG) to this path in the workspace, e.g. .ace/badge.svg. Commit it in your workflow to update the README.
+    default: ""
   github-token:
     description: Token used to comment on the pull request.
     default: ${{ github.token }}

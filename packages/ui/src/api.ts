@@ -91,6 +91,42 @@ export interface AIJob {
   };
 }
 
+export interface GitHubStatus {
+  state: 'missing' | 'signed-out' | 'ready';
+  repos: { name: string; description: string; private: boolean; updatedAt: string }[];
+}
+export type ToolState = 'ready' | 'signed-out' | 'missing';
+export interface ShipView {
+  plan: {
+    appName: string;
+    region: string;
+    planHash: string;
+    service: { name: string; stack: string };
+    secrets: string[];
+    resources: {
+      name: string;
+      aws: string;
+      purpose: string;
+      keepsRunning: boolean;
+      monthlyUsd: { min: number; max: number };
+      note?: string;
+    }[];
+    monthly: { min: number; max: number };
+    warnings: string[];
+    blockers: string[];
+  };
+  repo: string | null;
+  tools: Record<'aws' | 'gh' | 'tofu', ToolState>;
+  written: boolean;
+  connected: boolean;
+}
+export interface DiagnoseResult {
+  app: string;
+  hours: number;
+  lines: number | null;
+  findings: { title: string; severity: string; cause: string; fix: string; count: number }[];
+}
+
 export interface ActionRequestView {
   id: string;
   type: string;
@@ -160,6 +196,22 @@ export const api = {
   rules: () => call<RuleInfo[]>('/api/rules'),
   projects: () => call<Project[]>('/api/projects'),
   addProject: (path: string) => call<Project>('/api/projects', 'POST', { path }),
+  addSample: () => call<Project>('/api/sample', 'POST', {}),
+  github: () => call<GitHubStatus>('/api/github'),
+  importRepo: (repo: string) => call<Project>('/api/github/import', 'POST', { repo }),
+  ship: (id: string) => call<ShipView>(`/api/projects/${id}/ship`),
+  shipWrite: (id: string, planHash: string) =>
+    call<{ written: string[]; kept: string[] }>(`/api/projects/${id}/ship/write`, 'POST', {
+      planHash,
+    }),
+  /** Without a digest this only shows the changes. */
+  shipConnect: (id: string, digest?: string) =>
+    call<{ digest: string; connected: boolean; output: string }>(
+      `/api/projects/${id}/ship/connect`,
+      'POST',
+      digest ? { digest } : {},
+    ),
+  diagnose: (id: string) => call<DiagnoseResult>(`/api/projects/${id}/ship/diagnose`, 'POST', {}),
   removeProject: (id: string) => call<{ removed: string }>(`/api/projects/${id}`, 'DELETE'),
   report: (id: string, online = false) =>
     call<{ project: Project; report: CheckReport }>(

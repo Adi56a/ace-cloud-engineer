@@ -1,6 +1,7 @@
 export { type CheckOptions, type CheckResult, runCheck } from './check.js';
 export { type DetectedApp, type DetectedService, detectApp } from './detect.js';
 export { applyFixes, type FixPlan, planFixes } from './fix.js';
+export { renderBadge } from './report/badge.js';
 export { renderHtml } from './report/html.js';
 export { type MarkdownOptions, renderMarkdown } from './report/markdown.js';
 export { renderSarif } from './report/sarif.js';

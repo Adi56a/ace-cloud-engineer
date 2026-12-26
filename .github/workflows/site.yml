@@ -1,0 +1,35 @@
+name: Docs site
+
+# Runs only by hand until GitHub Pages is turned on for the repository (Settings → Pages → GitHub Actions).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          package-manager-cache: false
+          node-version-file: .nvmrc
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ace/engine... build
+      - run: node site/build.mjs
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site/dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

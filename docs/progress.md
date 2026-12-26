@@ -57,7 +57,7 @@ Git: branch `main` (active), branch `archive/prototype` (old prototype, referenc
 | Production Readiness Standard v0 (25 rules, scoring, rule process)                                 | ✅ Drafted                                         |
 | Interview guide + logs, corpus log, evals layout                                                   | ✅ Ready                                           |
 | 20 user interviews                                                                                 | 🟡 **Founder action**                              |
-| 30+ repo corpus reviewed; rules re-ranked by frequency                                             | 🟡 **Founder action**                              |
+| 30+ repo corpus reviewed; rules adjusted                                                           | ✅ 51 apps, 2026-12-26                             |
 | Rotate the prototype's secrets                                                                     | 🔴 **Founder action, urgent**                      |
 
 **Stage 0 exit criteria:** engineering ✅. Validation needs the interviews and the corpus review. Stage 1 engineering can begin in parallel, but the rule priorities should follow the corpus results.
@@ -71,31 +71,46 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 3. Change the MongoDB user password.
 4. Then delete `../_ace-prototype-secrets/`.
 
+## Where We Stand (2026-12-27)
+
+The planned features of Stages 1, 2 and 3 are built. **No stage has passed its proof gate**, because those count real users and there are none yet.
+
+| Next                                                                                                         | Who                                 |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| Rotate the prototype's secrets (urgent, see above)                                                           | Founder                             |
+| Publish the first beta: push the tag `v0.2.0`, test the draft installers, press Publish                      | Founder decides                     |
+| Turn on the docs site: Settings → Pages → GitHub Actions, then run the workflow "Docs site"                  | Founder decides                     |
+| Publish to npm: `pnpm build`, `pnpm --filter @ace/cli npm-package`, then `npm publish` in `packages/cli/npm` | Founder (npm account)               |
+| Watch 5 people use the app; 20 interviews                                                                    | Founder                             |
+| Stage 4 (server, billing, on-call)                                                                           | Only after people use Stages 1 to 3 |
+
+**Update signing key:** `../_ace-updater-key/ace.key`, outside the repository, also stored as a GitHub secret. Back it up. If it is lost, installed apps can no longer be updated.
+
 ## Stage 1 — Launch Check: Status
 
-**Current stage: Stage 1, core engineering done. Not yet launched publicly.**
+**Built. Not published.**
 
-| Item                                                                                                                                                                                                     | Status                           |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Engine: workspace loader (.gitignore, `.aceignore`, no symlinks, size caps)                                                                                                                              | ✅                               |
-| Detection: Next.js, Node (Express/Fastify/Koa/Hono/Nest), Vite static, FastAPI/Python; monorepos (pnpm/npm/yarn workspaces, `apps/*`, `frontend/`+`backend/`); env vars, ports, health routes, databases | ✅                               |
-| 11 rules (SEC-001/002/003/007/009, CFG-001/002/003/005, REL-001/005), 5 auto-fixable                                                                                                                     | ✅                               |
-| Score + per-pillar scores (formula in `standard/README.md`)                                                                                                                                              | ✅                               |
-| Reports: terminal, JSON, SARIF 2.1.0, self-contained HTML                                                                                                                                                | ✅                               |
-| `ace fix`: diff preview, `--apply`, `--branch`, `--pr` (needs `gh`); refuses stale files and unsafe paths                                                                                                | ✅                               |
-| `ace ui`: local visual interface; verified in a browser (scan → preview → apply → rescan)                                                                                                                | ✅                               |
-| `ace mcp`: 4 read-only tools; verified over stdio                                                                                                                                                        | ✅                               |
-| Standalone binaries (Bun) in CI; Windows binary tested locally, including `ace ui`                                                                                                                       | ✅ (~160 MB, see note)           |
-| Tests: 19 passing (5 eval fixtures + auto-fix verification, scoring, fixer safety, schemas)                                                                                                              | ✅                               |
-| Grow to 25+ rules, ranked by the repo corpus                                                                                                                                                             | ⏳ Needs corpus (founder action) |
-| OSV dependency audit, client-bundle secret scan, AST-based analysis                                                                                                                                      | ⏳                               |
-| Optional AI review via own key / Ollama                                                                                                                                                                  | ✅                               |
-| Publish: push to GitHub, npm package, MCP registry listing, docs site, badge                                                                                                                             | ⏳ Founder action (accounts)     |
-| Proof gate: 500 weekly scans, 20% fix activation                                                                                                                                                         | ⏳ After launch                  |
+| Item                                                                                                                                                                                                     | Status                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Engine: workspace loader (.gitignore, `.aceignore`, no symlinks, size caps)                                                                                                                              | ✅                                         |
+| Detection: Next.js, Node (Express/Fastify/Koa/Hono/Nest), Vite static, FastAPI/Python; monorepos (pnpm/npm/yarn workspaces, `apps/*`, `frontend/`+`backend/`); env vars, ports, health routes, databases | ✅                                         |
+| 25 rules in five pillars (see `standard/README.md`)                                                                                                                                                      | ✅ 2026-12-26                              |
+| Score + per-pillar scores (formula in `standard/README.md`)                                                                                                                                              | ✅                                         |
+| Reports: terminal, JSON, SARIF 2.1.0, self-contained HTML                                                                                                                                                | ✅                                         |
+| `ace fix`: diff preview, `--apply`, `--branch`, `--pr` (needs `gh`); refuses stale files and unsafe paths                                                                                                | ✅                                         |
+| `ace ui`: local visual interface; verified in a browser (scan → preview → apply → rescan)                                                                                                                | ✅                                         |
+| `ace mcp`: 4 read-only tools; verified over stdio                                                                                                                                                        | ✅                                         |
+| Standalone binaries (Bun) in CI; Windows binary tested locally, including `ace ui`                                                                                                                       | ✅ (~160 MB, see note)                     |
+| Tests: 19 passing (5 eval fixtures + auto-fix verification, scoring, fixer safety, schemas)                                                                                                              | ✅                                         |
+| README badge: `ace badge`, action input `badge-file`                                                                                                                                                     | ✅ 2026-12-27                              |
+| Package check (`--online`), secrets in built websites, syntax-tree analysis                                                                                                                              | ✅ 2026-12-26                              |
+| Optional AI review via own key / Ollama                                                                                                                                                                  | ✅                                         |
+| npm package (tested by installing it outside the repo), MCP registry entry, docs site                                                                                                                    | 🟡 built, not published (founder accounts) |
+| Proof gate: 500 weekly scans, 20% fix activation                                                                                                                                                         | ⏳ After launch                            |
 
 **Known limitations**
 
-- Analysis is lexical (regex-based), not AST-based, so expect some false positives and negatives. Use `.aceignore` to skip paths.
+- JavaScript and TypeScript use syntax trees for the deeper rules; Python and simple rules still use text patterns. Expect some wrong or missed findings. Use `.aceignore` to skip paths.
 - The Bun binary embeds the runtime (~160 MB on Windows). Acceptable for CLI downloads; it must shrink before the desktop app ships.
 - `ace fix --pr` needs the GitHub CLI (`gh`) and a configured `origin` remote.
 
@@ -134,22 +149,24 @@ Free local models are hints at best. **Claude and OpenAI-compatible services are
 
 ## Stage 2 — ACE Desktop Beta + Guard: Status
 
-**Current stage: Stage 2, core engineering done. Installers not yet produced (needs GitHub).**
+**Built. The beta is not published.**
 
-| Item                                                                                                                                                                    | Status                                                       |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Engine server `ace serve --desktop`: random port, `{port, token}` handshake on stdout, Tauri origins + CORS, exits when the app closes                                  | ✅ tested                                                    |
-| Local project store + score history (`%APPDATA%\ace\projects.json`, `~/Library/Application Support/ace`, `~/.config/ace`; override `ACE_HOME`)                          | ✅                                                           |
-| UI: Projects list (score, last checked), drag-and-drop / folder picker (desktop) or path box (browser), Launch Check, History chart, Settings (privacy, data folder)    | ✅ verified in browser                                       |
-| `apps/desktop`: Tauri 2 shell — sidecar start/stop, `engine_info` command, tray (Open / Quit), close-to-tray, minimal capabilities, CSP                                 | ✅ written, ⏳ not compiled locally (no Rust here)           |
-| Installers (NSIS .exe, .msi, .dmg/.app, AppImage, .deb), unsigned, via `tauri-action`; draft GitHub Release on `v*` tags                                                | ✅ workflow written, ⏳ first run after push                 |
-| ACE Guard Action: score + delta vs base branch, NEW-issue marking, PR comment (updated in place), job summary, inline annotations, SARIF, fail on new issues ≥ severity | ✅ tested on a simulated PR                                  |
-| CI dogfoods Guard on this repo (`guard` job)                                                                                                                            | ✅ written                                                   |
-| Markdown report (`renderMarkdown`) and inline suppressions (`// ace-ignore ACE-XXX-000`)                                                                                | ✅ tested                                                    |
-| Tests: 20 passing; lint, typecheck, build green; ACE scores this repo 100/100                                                                                           | ✅                                                           |
-| Engine size                                                                                                                                                             | ⚠️ still ~160 MB raw / ~82 MB compressed — accepted for beta |
-| GitHub repo picker + sign-in, native notifications, auto-updater, onboarding polish, usability test with 5 users                                                        | ⏳                                                           |
-| AI review (own key / Ollama)                                                                                                                                            | ✅ see "AI review" below                                     |
+| Item                                                                                                                                                                    | Status                                                                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Engine server `ace serve --desktop`: random port, `{port, token}` handshake on stdout, Tauri origins + CORS, exits when the app closes                                  | ✅ tested                                                               |
+| Local project store + score history (`%APPDATA%\ace\projects.json`, `~/Library/Application Support/ace`, `~/.config/ace`; override `ACE_HOME`)                          | ✅                                                                      |
+| UI: Projects list (score, last checked), drag-and-drop / folder picker (desktop) or path box (browser), Launch Check, History chart, Settings (privacy, data folder)    | ✅ verified in browser                                                  |
+| `apps/desktop`: Tauri 2 shell — sidecar start/stop, `engine_info` command, tray (Open / Quit), close-to-tray, minimal capabilities, CSP                                 | ✅ written, ⏳ not compiled locally (no Rust here)                      |
+| Installers (NSIS .exe, .msi, .dmg/.app, AppImage, .deb), unsigned, via `tauri-action`; draft GitHub Release on `v*` tags                                                | ✅ workflow written, ⏳ first run after push                            |
+| ACE Guard Action: score + delta vs base branch, NEW-issue marking, PR comment (updated in place), job summary, inline annotations, SARIF, fail on new issues ≥ severity | ✅ tested on a simulated PR                                             |
+| CI dogfoods Guard on this repo (`guard` job)                                                                                                                            | ✅ written                                                              |
+| Markdown report (`renderMarkdown`) and inline suppressions (`// ace-ignore ACE-XXX-000`)                                                                                | ✅ tested                                                               |
+| Tests: 20 passing; lint, typecheck, build green; ACE scores this repo 100/100                                                                                           | ✅                                                                      |
+| Engine size                                                                                                                                                             | ⚠️ still ~160 MB raw / ~82 MB compressed — accepted for beta            |
+| GitHub import (uses the GitHub CLI login), welcome screen with sample app                                                                                               | ✅ checked in the browser 2026-12-27                                    |
+| Notifications and signed auto-updates in the desktop app                                                                                                                | 🟡 built; needs a look on a real desktop, and updates need two releases |
+| Usability test with 5 users                                                                                                                                             | ⏳ needs people                                                         |
+| AI review (own key / Ollama)                                                                                                                                            | ✅ see "AI review" below                                                |
 
 **How to open the unsigned beta:** Windows — "More info → Run anyway" on the SmartScreen prompt. macOS — right-click the app → Open (or System Settings → Privacy & Security → Open Anyway). Linux — `chmod +x` the AppImage.
 
@@ -161,26 +178,28 @@ Free local models are hints at best. **Claude and OpenAI-compatible services are
 
 ## Stage 3 — Ship to AWS: Status
 
-**Current stage: Stage 3. Part 1 (safety) done. Part 2 (deployment) code written; not yet tested against real AWS.**
+**Built and tested on real AWS from the command line.**
 
-| Item                                                                                                                                                                                         | Status                                                                           |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `ActionRequest` + `Approval` schemas; allow-list of 6 action types with bounded parameters                                                                                                   | ✅                                                                               |
-| Policy engine: risk 1–4 per action type × environment; level 4 needs the target name typed; AI agents can never request level 4                                                              | ✅ tested                                                                        |
-| Per-user Ed25519 approval key; signatures over canonical JSON                                                                                                                                | ✅ (file in the ACE data folder — moves to the OS keychain with the desktop app) |
-| Executor check `verifyAndConsume`: trusted key, signature, expiry, plan hash, policy re-check, single-use nonce                                                                              | ✅ tested (tampering, foreign key, changed plan, replay, expiry)                 |
-| Hash-chained, append-only audit log with secret redaction (`ace audit --verify` detects edits and deletions)                                                                                 | ✅ tested                                                                        |
-| CLI: `ace requests list/create/show/approve/reject`, `ace audit [--verify]`                                                                                                                  | ✅ tested end to end                                                             |
-| `ace fix --apply` and the app's "Apply" now go through request → approval → verify → audit                                                                                                   | ✅                                                                               |
-| Merge-as-approval for CI deploys (plan hash committed in the PR), `.ace/deploys/` records, SNS alerts                                                                                        | ⏳ part 2                                                                        |
-| `aws-bootstrap` module: GitHub OIDC, deploy role limited by a permission boundary (no IAM users/keys, no billing/org), private versioned S3 state bucket, ECR (immutable tags, keep last 10) | ✅ written, ⏳ real AWS                                                          |
-| `aws-starter` module: App Runner (0.5 vCPU / 1 GB, 1–N instances, max capped), secrets from Secrets Manager by reference, health check                                                       | ✅ written, ⏳ real AWS                                                          |
-| Planner: service, port, health route, secrets; **cost table with "runs 24/7" flags**; plan hash                                                                                              | ✅ tested                                                                        |
-| Bundler: Dockerfile, .dockerignore, `ace.yaml` (resources + teardown), `infra/`, `ace-deploy.yml` (OIDC, build/push, apply, health check, automatic rollback)                                | ✅ tested                                                                        |
-| `ace ship` (plan only) and `ace ship --write` (approval + audit path; never overwrites files); CI runs `tofu validate`                                                                       | ✅                                                                               |
-| `ace-runner` probe, SNS alerts, `.ace/deploys/` records, static sites, RDS option                                                                                                            | ⏳                                                                               |
-| First real deploy in the founder's AWS account + teardown                                                                                                                                    | ⏳                                                                               |
-| Approvals screen in the desktop app ✅ (2026-12-22)                                                                                                                                          | ⏳                                                                               |
+| Item                                                                                                                                                                                         | Status                                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `ActionRequest` + `Approval` schemas; allow-list of 6 action types with bounded parameters                                                                                                   | ✅                                                                                                                |
+| Policy engine: risk 1–4 per action type × environment; level 4 needs the target name typed; AI agents can never request level 4                                                              | ✅ tested                                                                                                         |
+| Per-user Ed25519 approval key; signatures over canonical JSON                                                                                                                                | ✅ (file in the ACE data folder — moves to the OS keychain with the desktop app)                                  |
+| Executor check `verifyAndConsume`: trusted key, signature, expiry, plan hash, policy re-check, single-use nonce                                                                              | ✅ tested (tampering, foreign key, changed plan, replay, expiry)                                                  |
+| Hash-chained, append-only audit log with secret redaction (`ace audit --verify` detects edits and deletions)                                                                                 | ✅ tested                                                                                                         |
+| CLI: `ace requests list/create/show/approve/reject`, `ace audit [--verify]`                                                                                                                  | ✅ tested end to end                                                                                              |
+| `ace fix --apply` and the app's "Apply" now go through request → approval → verify → audit                                                                                                   | ✅                                                                                                                |
+| Merge-as-approval for CI deploys (plan hash committed in the PR), `.ace/deploys/` records, SNS alerts                                                                                        | ⏳ part 2                                                                                                         |
+| `aws-bootstrap` module: GitHub OIDC, deploy role limited by a permission boundary (no IAM users/keys, no billing/org), private versioned S3 state bucket, ECR (immutable tags, keep last 10) | ✅ written, ⏳ real AWS                                                                                           |
+| `aws-starter` module: App Runner (0.5 vCPU / 1 GB, 1–N instances, max capped), secrets from Secrets Manager by reference, health check                                                       | ✅ written, ⏳ real AWS                                                                                           |
+| Planner: service, port, health route, secrets; **cost table with "runs 24/7" flags**; plan hash                                                                                              | ✅ tested                                                                                                         |
+| Bundler: Dockerfile, .dockerignore, `ace.yaml` (resources + teardown), `infra/`, `ace-deploy.yml` (OIDC, build/push, apply, health check, automatic rollback)                                | ✅ tested                                                                                                         |
+| `ace ship` (plan only) and `ace ship --write` (approval + audit path; never overwrites files); CI runs `tofu validate`                                                                       | ✅                                                                                                                |
+| `ace-runner` probe, SNS alerts, `.ace/deploys/` records, static sites, RDS option                                                                                                            | ⏳                                                                                                                |
+| First real deploy in the founder's AWS account + teardown                                                                                                                                    | ⏳                                                                                                                |
+| Approvals screen in the desktop app                                                                                                                                                          | ✅ 2026-12-22                                                                                                     |
+| Desktop deploy wizard ("Go live" tab), same code as the command line                                                                                                                         | 🟡 plan, tool check and steps checked in the browser; connect and log check not run from the app against real AWS |
+| RDS Postgres                                                                                                                                                                                 | ⏭ left out: costs money all day; use a hosted database                                                            |
 
 **Known limitations:** on Windows the key file's `600` mode is not enforced by NTFS (it sits in the per-user AppData folder). The audit log detects tampering but cannot prevent someone with file access from deleting the whole file; copies in `.ace/deploys/` and CI logs (part 2) cover that.
 

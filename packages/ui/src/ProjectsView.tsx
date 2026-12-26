@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type Project } from './api';
 import { Button, ScoreBadge, timeAgo } from './components';
 import { isDesktop, onFolderDrop, pickFolder } from './desktop';
+import { GitHubPicker } from './GitHubPicker';
 
 export function ProjectsView({
   onOpen,
@@ -13,6 +14,8 @@ export function ProjectsView({
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [path, setPath] = useState('');
   const [dragging, setDragging] = useState(false);
+
+  const [picking, setPicking] = useState(false);
 
   const refresh = async () => setProjects(await api.projects());
 
@@ -53,12 +56,25 @@ export function ProjectsView({
             Check any app before you launch it. Everything runs on this computer.
           </p>
         </div>
-        {isDesktop && (
-          <Button variant="primary" onClick={() => void browse()}>
-            + Add project
-          </Button>
-        )}
+        <div className="flex gap-2">
+          <Button onClick={() => setPicking(true)}>From GitHub</Button>
+          {isDesktop && (
+            <Button variant="primary" onClick={() => void browse()}>
+              + Add project
+            </Button>
+          )}
+        </div>
       </div>
+      {picking && (
+        <GitHubPicker
+          onClose={() => setPicking(false)}
+          onImported={(p) => {
+            setPicking(false);
+            notify(`Downloaded to ${p.path}`);
+            onOpen(p.id);
+          }}
+        />
+      )}
 
       {isDesktop ? (
         <button
@@ -102,8 +118,36 @@ export function ProjectsView({
 
       {projects === null && <div className="text-slate-500">Loading…</div>}
       {projects?.length === 0 && (
-        <div className="rounded-2xl bg-white p-8 text-center text-slate-500 shadow-sm ring-1 ring-slate-200">
-          No projects yet. Add your first app above.
+        <div className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+          <h2 className="text-lg font-semibold">Welcome to ACE</h2>
+          <ol className="mt-3 grid gap-4 text-sm text-slate-600 sm:grid-cols-3">
+            <li>
+              <b className="text-slate-900">1. Check.</b> Add your app. In a few seconds you get a
+              score out of 100 and a list of what could go wrong.
+            </li>
+            <li>
+              <b className="text-slate-900">2. Fix.</b> Each issue is explained in plain language.
+              ACE can fix some itself, and always shows you the change first.
+            </li>
+            <li>
+              <b className="text-slate-900">3. Go live.</b> Put the app in your own AWS account. You
+              see the price before anything is created.
+            </li>
+          </ol>
+          <div className="mt-5 flex items-center gap-3 border-t border-slate-100 pt-4 text-sm text-slate-600">
+            <Button
+              variant="primary"
+              onClick={() =>
+                void api.addSample().then(
+                  (p) => onOpen(p.id),
+                  (e: Error) => notify(e.message),
+                )
+              }
+            >
+              Try a sample app
+            </Button>
+            It has problems on purpose, so you can try everything safely.
+          </div>
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">

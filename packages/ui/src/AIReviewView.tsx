@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { type AIJob, type AIPreview, api } from './api';
 import { Button, SEV_STYLE } from './components';
+import { notifySystem } from './desktop';
 
 const CARD = 'rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200';
 const usd = (n: number) => (n > 0 && n < 0.01 ? 'under $0.01' : `$${n.toFixed(2)}`);
@@ -37,7 +38,11 @@ export function AIReviewView({ id, onSettings }: { id: string; onSettings: () =>
     const t = setInterval(() => {
       api
         .aiJob(id)
-        .then(setJob)
+        .then((j) => {
+          setJob(j);
+          if (j && j.state !== 'running' && document.hidden)
+            void notifySystem('AI review finished', 'Open ACE to see the result.');
+        })
         .catch(() => {});
     }, 1500);
     return () => clearInterval(t);

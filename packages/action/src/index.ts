@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
-import { appendFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { renderMarkdown, renderSarif, runCheck, SEVERITIES } from '@ace/engine';
+import { dirname, join, resolve } from 'node:path';
+import { renderBadge, renderMarkdown, renderSarif, runCheck, SEVERITIES } from '@ace/engine';
 import type { CheckReport, Severity } from '@ace/schemas';
 
 const MARKER = '<!-- ace-guard -->';
@@ -107,6 +107,11 @@ async function main(): Promise<number> {
 
   const { report } = await runCheck(resolve(workspace, subdir), { online: ONLINE });
   await writeFile(sarifFile, renderSarif(report), 'utf8');
+  const badge = input('badge-file', '');
+  if (badge) {
+    await mkdir(dirname(resolve(workspace, badge)), { recursive: true });
+    await writeFile(resolve(workspace, badge), renderBadge(report), 'utf8');
+  }
 
   const event = await readEvent();
   const pr = event.pull_request;

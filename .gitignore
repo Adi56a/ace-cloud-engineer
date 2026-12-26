@@ -43,3 +43,5 @@ Thumbs.db
 .terraform.lock.hcl
 *.tfstate
 *.tfstate.backup
+packages/cli/npm/
+site/dist/

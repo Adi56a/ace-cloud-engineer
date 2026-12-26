@@ -1,7 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Minimal permissions for the ACE window (docs/SECURITY.md rule 11): core events, folder picker. No shell or filesystem access from the UI.",
+  "description": "Minimal permissions for the ACE window (docs/SECURITY.md rule 11): core events, folder picker, notifications, signed updates. No shell or filesystem access from the UI.",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open"]
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    "notification:default",
+    "updater:default",
+    "process:allow-restart"
+  ]
 }

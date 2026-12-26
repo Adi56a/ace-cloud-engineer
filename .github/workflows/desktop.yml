@@ -53,15 +53,21 @@ jobs:
           TAURI_TARGET_TRIPLE: ${{ matrix.target }}
       - name: Build installers
         uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # Signs updates, so installed apps accept only files built here.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         with:
           projectPath: apps/desktop
           tauriScript: pnpm tauri
           args: --target ${{ matrix.target }}
           tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/v') && format('ACE {0} (beta)', github.ref_name) || '' }}
-          releaseBody: Unsigned beta build. See docs/progress.md for how to open unsigned apps on Windows and macOS.
+          releaseBody: Unsigned beta build. See docs/GETTING_STARTED.md for how to open it on Windows and macOS.
           releaseDraft: true
-          prerelease: true
+          # The updater reads the latest release, and GitHub leaves pre-releases out of that.
+          prerelease: false
       - uses: actions/upload-artifact@v5
         with:
           name: ace-desktop-${{ matrix.name }}

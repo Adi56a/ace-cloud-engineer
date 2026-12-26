@@ -1,15 +1,21 @@
 import { execFile } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import { dirname, extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { AIReview } from '@ace/ai';
 import { applyFixes, ENGINE_VERSION, planFixes, RULES, runCheck } from '@ace/engine';
 import { RISK_LABEL, sha256 } from '@ace/safety';
 import { aiStatus, executeAI, previewAI, removeAI, saveAI } from './ai.js';
+import { diagnoseApp } from './diagnose.js';
+import { cloneRepo, listRepos } from './github.js';
 import { decideRequest, openSafety, runApproved } from './safety.js';
+import { createSample } from './sample.js';
 import { ProjectStore } from './store.js';
+import { shipConnect, shipView, shipWrite } from './wizard.js';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -35,8 +41,10 @@ export interface ServerOptions {
   desktop?: boolean | undefined;
 }
 
-/** UI assets: from the @ace/ui package (npm/dev), or an `ace-ui` folder next to a standalone binary. */
+/** UI assets: next to the published npm bundle, from the @ace/ui package (development), or an `ace-ui` folder next to a standalone binary. */
 function uiDistDir(): string {
+  const published = join(dirname(fileURLToPath(import.meta.url)), 'ace-ui');
+  if (existsSync(published)) return published;
   try {
     const require = createRequire(import.meta.url);
     return join(dirname(require.resolve('@ace/ui/package.json')), 'dist');
@@ -210,6 +218,18 @@ export async function startServer(opts: ServerOptions): Promise<void> {
       return send(res, 200, await store.add(body.path));
     }
 
+    if (path === '/api/sample' && method === 'POST')
+      return send(res, 200, await store.add(await createSample(dirname(store.file()))));
+    if (path === '/api/github' && method === 'GET') return send(res, 200, await listRepos());
+    if (path === '/api/github/import' && method === 'POST') {
+      const body = await jsonBody(req);
+      try {
+        return send(res, 200, await store.add(await cloneRepo(String(body.repo ?? ''))));
+      } catch (e) {
+        return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+
     const m = /^\/api\/projects\/([0-9a-f-]{36})(\/[a-z/]+)?$/.exec(path);
     if (!m) return send(res, 404, { error: 'Not found' });
     const project = store.get(m[1] as string);
@@ -268,6 +288,18 @@ export async function startServer(opts: ServerOptions): Promise<void> {
           }),
       );
       return send(res, 202, job);
+    }
+    if (action === '/ship' && method === 'GET') return send(res, 200, await shipView(project.path));
+    if (action.startsWith('/ship/') && method === 'POST') {
+      const body = await jsonBody(req);
+      try {
+        if (action === '/ship/write') return send(res, 200, await shipWrite(project.path, body));
+        if (action === '/ship/connect')
+          return send(res, 200, await shipConnect(project.path, body));
+        if (action === '/ship/diagnose') return send(res, 200, await diagnoseApp(project.path, {}));
+      } catch (e) {
+        return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
     }
     if ((action === '/fix/preview' || action === '/fix/apply') && method === 'POST') {
       const body = await jsonBody(req);

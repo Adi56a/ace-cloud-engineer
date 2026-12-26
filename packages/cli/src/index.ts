@@ -2,7 +2,7 @@
 import { parseArgs } from 'node:util';
 import { ENGINE_VERSION } from '@ace/engine';
 import { cmdAI } from './ai.js';
-import { cmdCheck, cmdDetect, cmdExplain, cmdFix } from './commands.js';
+import { cmdBadge, cmdCheck, cmdDetect, cmdExplain, cmdFix } from './commands.js';
 import { cmdConnect } from './connect.js';
 import { cmdDestroy } from './destroy.js';
 import { cmdDiagnose } from './diagnose.js';
@@ -32,6 +32,7 @@ Usage:
       --json                Print the result as JSON
   ace ai off                Turn AI off and delete the saved key
   ace explain [rule-id]     Explain a rule in plain language (no id: list all rules)
+  ace badge [path]          Write a score badge for your README (.ace/badge.svg)
   ace detect [path]         Show the detected services (stack, commands, env vars)
   ace ui [path]             Open the visual interface in your browser (local only)
       --port <n>            Port to use (default: random)
@@ -141,6 +142,8 @@ async function main(argv: string[]): Promise<number> {
       });
     case 'explain':
       return cmdExplain(arg);
+    case 'badge':
+      return cmdBadge(path);
     case 'detect':
       return cmdDetect(path);
     case 'ui':

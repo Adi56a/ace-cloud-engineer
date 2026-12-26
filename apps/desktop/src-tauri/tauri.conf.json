@@ -40,7 +40,19 @@
     ],
     "externalBin": ["binaries/ace"],
     "windows": {
-      "nsis": { "installMode": "currentUser", "compression": "lzma" }
+      "nsis": {
+        "installMode": "currentUser",
+        "compression": "lzma"
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDgxQzU5OUVERDlEMUUxMjQKUldRazRkSFo3Wm5GZ2ZVNkNQUjdmTzBuV3pVSHFSQWRubzI1anE4Y3VQTlJ4MkFsbW1OSkdGZzkK",
+      "endpoints": [
+        "https://github.com/Adi56a/ace-cloud-engineer/releases/latest/download/latest.json"
+      ]
     }
   }
 }
