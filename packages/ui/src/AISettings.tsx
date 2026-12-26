@@ -6,7 +6,7 @@ const OPTIONS: { id: AIProviderId; title: string; text: string }[] = [
   {
     id: 'ollama',
     title: 'On this computer (free)',
-    text: 'Uses Ollama. Your code stays here. Slower, and finds less than the large online models.',
+    text: 'Uses Ollama. Your code stays here. Small free models miss a lot and are often wrong: treat results as hints.',
   },
   {
     id: 'claude',

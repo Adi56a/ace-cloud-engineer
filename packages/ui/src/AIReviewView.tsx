@@ -77,7 +77,7 @@ export function AIReviewView({ id, onSettings }: { id: string; onSettings: () =>
       <div className={`${CARD} flex items-center justify-between gap-4`}>
         <p className="text-sm text-slate-600">
           {running
-            ? `AI is reading your code (part ${Math.min(job.done + 1, job.total)} of ${job.total}). This can take several minutes on this computer.`
+            ? `AI is reading your code (part ${Math.min(job.done + 1, job.total)} of ${job.total}). This can take several minutes.`
             : 'AI looks for problems the fixed rules cannot see. It can be wrong, so check each one. Nothing is changed and your score is not affected.'}
         </p>
         <Button

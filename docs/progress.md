@@ -28,6 +28,7 @@ Single source of truth for the current state. Read this first when resuming work
 .github/workflows/ci.yml   CI on Windows/macOS/Linux + standalone binaries (5 platforms)
 packages/schemas           Zod schemas: AppModel, Service, EnvVar, Finding, CheckReport
 packages/engine            workspace loader, detectors, 11 rules, score, fixer, reports
+packages/ai                optional AI review: providers, secret redaction, checks on AI answers
 packages/cli               `ace` CLI: check, fix, explain, detect, ui, serve, mcp; local project store
 packages/ui                React + Tailwind interface shared by `ace ui` and the desktop app
 packages/safety            Stage 3 safety layer: action requests, risk policy, signed approvals, nonces, audit log
@@ -88,7 +89,7 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 | Tests: 19 passing (5 eval fixtures + auto-fix verification, scoring, fixer safety, schemas)                                                                                                              | ✅                               |
 | Grow to 25+ rules, ranked by the repo corpus                                                                                                                                                             | ⏳ Needs corpus (founder action) |
 | OSV dependency audit, client-bundle secret scan, AST-based analysis                                                                                                                                      | ⏳                               |
-| AI explanations via BYO key / Ollama                                                                                                                                                                     | ⏳                               |
+| Optional AI review via own key / Ollama                                                                                                                                                                   | ✅                               |
 | Publish: push to GitHub, npm package, MCP registry listing, docs site, badge                                                                                                                             | ⏳ Founder action (accounts)     |
 | Proof gate: 500 weekly scans, 20% fix activation                                                                                                                                                         | ⏳ After launch                  |
 
@@ -97,6 +98,39 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 - Analysis is lexical (regex-based), not AST-based, so expect some false positives and negatives. Use `.aceignore` to skip paths.
 - The Bun binary embeds the runtime (~160 MB on Windows). Acceptable for CLI downloads; it must shrink before the desktop app ships.
 - `ace fix --pr` needs the GitHub CLI (`gh`) and a configured `origin` remote.
+
+## Optional AI Review (added 2026-12-26)
+
+The rules find known patterns. The AI review looks for problems that need an understanding of the code, such as "any user can open another user's note". It is off by default, only reads and suggests, and never changes the score.
+
+**Use it:** app → Settings → AI review, then the "AI review" tab of a project. Or `ace ai setup`, `ace ai review`, `ace ai off`. AI coding agents get the same instructions through the MCP tool `ace_review_brief`; ACE calls no AI in that case.
+
+| AI                        | Cost                             | Where the code goes         |
+| ------------------------- | -------------------------------- | --------------------------- |
+| Ollama                    | $0                               | stays on the computer       |
+| Claude                    | per use, shown before each run   | Anthropic                   |
+| OpenAI-compatible service | set by that service              | that service                |
+
+**Safety**
+
+- Online AI: the files, destination and cost are shown first. Only exactly what was shown is sent (fingerprint check).
+- `.env*` and key files are never sent. Secret values in code are replaced by `[REDACTED]`. This uses patterns, so an unusual secret could be missed.
+- An answer is kept only if the code it quotes exists in a file that was sent. This stops invented code, not wrong opinions.
+- The API key is encrypted with the Windows login (DPAPI) and deleted when the destination changes. On macOS/Linux use `ANTHROPIC_API_KEY` or `ACE_AI_KEY`.
+- Every review is written to the audit log.
+
+**Measured quality** (`evals/ai`, one small app with 4 planted problems, workflow `ai-eval.yml` on GitHub's free machines, 2026-12-26)
+
+| Model            | Found    | Other findings | Time   | Note                                           |
+| ---------------- | -------- | -------------- | ------ | ---------------------------------------------- |
+| qwen2.5-coder:3b | 1-2 of 4 | 1-3            | 1-2 min | suggested free model; repeats itself          |
+| gemma3:4b        | 2 of 4   | 4              | 7 min  | 1 run, before the multi-line quote fix         |
+| qwen3:8b         | 1 of 4   | 0              | 14 min | 1 run, before the multi-line quote fix         |
+| qwen3:4b, qwen2.5-coder:7b | - | -             | -      | stopped, not finished after 30 min             |
+
+Free local models are hints at best. **Claude and OpenAI-compatible services are tested only against stand-in servers, not a real account** (needs a key). The planted problems match the questions in the prompt, so real apps may score lower.
+
+**Limits:** files over the size limit are skipped and listed. Results are kept until the app closes.
 
 ## Stage 2 — ACE Desktop Beta + Guard: Status
 
@@ -115,7 +149,7 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 | Tests: 20 passing; lint, typecheck, build green; ACE scores this repo 100/100                                                                                           | ✅                                                           |
 | Engine size                                                                                                                                                             | ⚠️ still ~160 MB raw / ~82 MB compressed — accepted for beta |
 | GitHub repo picker + sign-in, native notifications, auto-updater, onboarding polish, usability test with 5 users                                                        | ⏳                                                           |
-| AI explanations (BYO key / Ollama)                                                                                                                                      | ⏳ placeholder in Settings                                   |
+| AI review (own key / Ollama)                                                                                                                                      | ✅ see "AI review" below                                   |
 
 **How to open the unsigned beta:** Windows — "More info → Run anyway" on the SmartScreen prompt. macOS — right-click the app → Open (or System Settings → Privacy & Security → Open Anyway). Linux — `chmod +x` the AppImage.
 

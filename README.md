@@ -34,7 +34,7 @@ ace mcp                   # tools for Claude Code, Cursor and other MCP agents
 - **ACE Desktop** (beta): a desktop app with a projects list, drag-and-drop, fixes with preview, and score history. Windows, macOS and Linux installers are built in CI (`apps/desktop`).
 - **ACE Guard**: a GitHub Action that scores every pull request, comments with the score change, marks new issues and can block merges (`packages/action`).
 
-Everything runs on your computer. No code is uploaded.
+Everything runs on your computer. Code is only sent out if you set up an online AI review and confirm it (see `ace ai`).
 
 ## Development
 

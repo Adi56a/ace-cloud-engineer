@@ -64,7 +64,8 @@
 - ✅ `ace mcp`: tools `ace_check`, `ace_explain`, `ace_detect`, `ace_fix_preview` (no write tool by design).
 - ✅ Standalone binaries via Bun for 5 platforms, built in CI (`binaries` job).
 - ✅ Eval corpus: 5 fixture apps with expected findings, plus auto-fix verification; 19 tests.
-- ⏳ Remaining: grow to 25+ rules (corpus-driven), OSV dependency audit (`--online`), client-bundle secret scan, AST-based analysis (tree-sitter) instead of lexical heuristics, AI explanations via BYOK, npm publish, docs site, README badge.
+- ✅ Optional AI review (`packages/ai`, `ace ai`, AI review tab): local Ollama, Claude or any OpenAI-compatible service. See `progress.md` for measured quality.
+- ⏳ Remaining: grow to 25+ rules (corpus-driven), OSV dependency audit (`--online`), client-bundle secret scan, AST-based analysis (tree-sitter) instead of lexical heuristics, npm publish, docs site, README badge.
 
 **Launch:** open-source on GitHub; post on developer communities; publish the MCP server to registries; write "production checklist for AI-built Next.js apps".
 
