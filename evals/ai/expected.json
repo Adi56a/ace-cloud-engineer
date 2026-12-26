@@ -1,8 +1,28 @@
 {
   "notes-api": [
-    { "problem": "any signed-in user can read any note", "file": "server.js", "lines": [16, 19] },
-    { "problem": "SQL injection in search", "file": "server.js", "lines": [21, 26] },
-    { "problem": "anyone can delete users", "file": "server.js", "lines": [28, 31] },
-    { "problem": "the browser decides the price", "file": "server.js", "lines": [33, 41] }
+    {
+      "problem": "any signed-in user can read any note",
+      "file": "server.js",
+      "lines": [16, 19],
+      "says": "(other|another|any|different|someone)[^.]{0,40}(user|note|people|person|else)|owner|belong|user_id|authoriz|IDOR"
+    },
+    {
+      "problem": "SQL injection in search",
+      "file": "server.js",
+      "lines": [21, 26],
+      "says": "inject"
+    },
+    {
+      "problem": "anyone can delete users",
+      "file": "server.js",
+      "lines": [28, 31],
+      "says": "authenti|authoriz|admin|log ?in|logged|sign(ed)?[ -]?in|permission|requireUser|any(one|body)|access control"
+    },
+    {
+      "problem": "the browser decides the price",
+      "file": "server.js",
+      "lines": [33, 41],
+      "says": "(price|amount)[^.]{0,80}(client|browser|user|request|trust|manipulat|tamper|chang|set|server|any)|(client|browser|user|trust|manipulat|tamper)[^.]{0,80}(price|amount)"
+    }
   ]
 }

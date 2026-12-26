@@ -161,7 +161,7 @@ function ollama(model: string): AIProvider {
           // Streaming keeps slow computers from hitting the HTTP timeout.
           stream: true,
           format: z.toJSONSchema(schema),
-          options: { temperature: 0, num_ctx: 16_384, num_predict: 3000 },
+          options: { temperature: 0, num_ctx: 16_384, num_predict: 8000 },
           messages: [
             { role: 'system', content: system },
             { role: 'user', content: user },

@@ -14,14 +14,15 @@ import {
   type Usage,
 } from './providers.js';
 
+/** Order matters: the AI explains the problem before it names and rates it. */
 const RawFinding = z.object({
   file: z.string(),
   quote: z.string(),
+  problem: z.string(),
+  fix: z.string(),
   title: z.string(),
   severity: Severity,
   pillar: Pillar,
-  problem: z.string(),
-  fix: z.string(),
   confidence: z.enum(['high', 'medium', 'low']),
 });
 const Answer = z.object({ findings: z.array(RawFinding) });
@@ -51,10 +52,17 @@ Report real problems that would hurt the owner or their users in production, esp
 - lost or corrupted data: race conditions, missing transactions, errors that are swallowed
 - calls with no limit that can run up a bill
 
+Go through every route, function and database query, one at a time, and ask:
+1. Who can call it? Does it check that the caller is signed in and allowed to do this?
+2. Does the query limit rows to the current user, or can someone pass another person's id?
+3. Is text from the request joined into SQL, HTML, a file path or a URL? ($1 or ? placeholders are safe.)
+4. Does it trust a price, role or id that the browser can change?
+
 Rules:
 - "quote" must be ONE line copied exactly from the file, without its indentation: the line where the problem is.
 - "file" must be the exact path shown in the file header.
 - "problem" says in plain words what can go wrong and how. "fix" says what to change.
+- Report only what you can explain with a concrete attack or failure. Missing null checks are not a problem by themselves.
 - Do not report style, missing tests, missing comments or anything listed under "Already reported".
 - [REDACTED] marks a secret that ACE removed. Do not report it.
 - Report each problem once, most serious first, at most 15. If there are none, return an empty list.
