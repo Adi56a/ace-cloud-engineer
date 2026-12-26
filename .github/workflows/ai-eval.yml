@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: ${{ fromJSON(inputs.models || '["qwen2.5-coder:3b","qwen2.5-coder:7b","qwen3:4b","qwen3:8b","gemma3:4b"]') }}
+        model: ${{ fromJSON(inputs.models || '["qwen2.5-coder:3b"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

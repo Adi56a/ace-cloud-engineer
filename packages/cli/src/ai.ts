@@ -38,8 +38,13 @@ export async function loadAIConfig(): Promise<AIConfig | null> {
 /** Windows encrypts with the user's login (DPAPI). The value travels over stdin, never as an argument. */
 function dpapi(script: string, input: string): Promise<string> {
   return new Promise((ok, fail) => {
-    const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+    // Direct .NET calls: PowerShell's own cmdlets load modules, which is slow and can fail.
+    const setup =
+      "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.Security; $in = [Console]::In.ReadToEnd().Trim(); ";
+    const args = ['-NoProfile', '-NonInteractive', '-Command', setup + script];
+    const p = spawn('powershell.exe', args, {
       windowsHide: true,
+      timeout: 60_000,
       stdio: ['pipe', 'pipe', 'ignore'],
     });
     let out = '';
@@ -50,7 +55,7 @@ function dpapi(script: string, input: string): Promise<string> {
     p.on('close', (code) =>
       code === 0 && out.trim()
         ? ok(out.trim())
-        : fail(new Error('Windows could not protect the API key.')),
+        : fail(new Error('Windows could not encrypt or read the API key. Try again.')),
     );
     p.stdin.end(input);
   });
@@ -65,20 +70,20 @@ async function saveKey(key: string): Promise<void> {
   await save(
     keyFile(),
     await dpapi(
-      '$s = [Console]::In.ReadToEnd() | ConvertTo-SecureString -AsPlainText -Force; ConvertFrom-SecureString $s',
+      "[Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($in), $null, 'CurrentUser'))",
       key,
     ),
   );
 }
 
-async function loadKey(config: AIConfig): Promise<string | undefined> {
+export async function loadKey(config: AIConfig): Promise<string | undefined> {
   if (config.provider === 'ollama') return undefined;
   if (config.provider === 'openai-compatible' && process.env.ACE_AI_KEY)
     return process.env.ACE_AI_KEY;
   const saved = await readFile(keyFile(), 'utf8').catch(() => null);
   if (!saved) return undefined;
   return dpapi(
-    '$s = [Console]::In.ReadToEnd().Trim() | ConvertTo-SecureString; [Net.NetworkCredential]::new("", $s).Password',
+    "[Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($in), $null, 'CurrentUser'))",
     saved,
   );
 }

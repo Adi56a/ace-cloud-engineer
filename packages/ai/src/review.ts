@@ -135,9 +135,26 @@ function price(config: AIConfig, usage: Usage): number | null {
   return (usage.inputTokens * m.input + usage.outputTokens * m.output) / 1_000_000;
 }
 
-const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+/** 1-based line where the quote starts, ignoring spacing and line breaks; 0 when it is not there. */
+function locate(text: string, quote: string): number {
+  // Models often join code that spans lines, or leave out the closing punctuation.
+  const wanted = quote.replace(/\s+/g, '').replace(/[;,]+$/, '');
+  if (wanted.length < 8 || !/\w{3}/.test(wanted)) return 0;
+  const at = text.replace(/\s+/g, '').indexOf(wanted);
+  if (at < 0) return 0;
+  let line = 1;
+  let seen = 0;
+  for (const ch of text) {
+    if (ch === '\n') line++;
+    else if (!/\s/.test(ch)) {
+      if (seen >= at) return line;
+      seen += ch.length;
+    }
+  }
+  return 0;
+}
 
-/** Keep only answers whose quoted line really exists in a file that was sent. */
+/** Keep only answers whose quoted code really exists in a file that was sent. */
 export function ground(
   value: unknown,
   files: readonly BundledFile[],
@@ -149,22 +166,12 @@ export function ground(
   for (const item of list.data.findings) {
     const f = RawFinding.safeParse(item);
     const file = f.success ? files.find((x) => x.path === f.data.file) : undefined;
-    // A multi-line quote is located by its first meaningful line.
-    const quote = f.success
-      ? (f.data.quote
-          .split('\n')
-          .map(squash)
-          .find((l) => /\w{3,}/.test(l)) ?? '')
-      : '';
-    const line =
-      file && quote.length >= 6
-        ? file.text.split('\n').findIndex((l) => squash(l).includes(quote)) + 1
-        : 0;
+    const line = f.success && file ? locate(file.text, f.data.quote) : 0;
     if (!f.success || line === 0) {
       discarded++;
       continue;
     }
-    findings.push({ ...f.data, quote, line });
+    findings.push({ ...f.data, quote: f.data.quote.replace(/\s+/g, ' ').trim(), line });
   }
   return { findings, discarded };
 }

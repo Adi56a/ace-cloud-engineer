@@ -89,6 +89,12 @@ describe('ground', () => {
       {
         findings: [
           finding,
+          {
+            ...finding,
+            quote:
+              "INSERT INTO orders (user_id, plan, amount) VALUES ($1, $2, $3)', [ req.userId, plan",
+          },
+          { ...finding, quote: 'res' },
           { ...finding, quote: 'eval(req.body.everything)' },
           { ...finding, file: '../../etc/passwd' },
           { ...finding, severity: 'catastrophic' },
@@ -96,8 +102,8 @@ describe('ground', () => {
       },
       bundle.files,
     );
-    expect(r.findings.map((f) => f.line)).toEqual([17]);
-    expect(r.discarded).toBe(3);
+    expect(r.findings.map((f) => f.line)).toEqual([17, 35]);
+    expect(r.discarded).toBe(4);
     expect(() => ground('nonsense', bundle.files)).toThrow(/unexpected format/);
   });
 });

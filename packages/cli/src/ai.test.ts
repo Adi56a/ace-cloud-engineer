@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { aiStatus, loadAIConfig, removeAI, saveAI } from './ai.js';
+import { aiStatus, loadAIConfig, loadKey, removeAI, saveAI } from './ai.js';
 
 let home: string;
 beforeAll(() => {
@@ -22,7 +22,7 @@ describe('AI settings', () => {
     async () => {
       const key = 'test-key-1234567890';
       const a = { provider: 'openai-compatible', model: 'm', baseUrl: 'https://a.example.com/v1' };
-      await saveAI(a, key);
+      expect(await loadKey(await saveAI(a, key))).toBe(key);
       for (const f of readdirSync(home))
         expect(readFileSync(join(home, f), 'utf8')).not.toContain(key);
       expect(JSON.stringify(await aiStatus())).not.toContain(key);
@@ -33,6 +33,6 @@ describe('AI settings', () => {
       await removeAI();
       expect((await aiStatus()).config).toBeNull();
     },
-    30_000,
+    130_000,
   );
 });
