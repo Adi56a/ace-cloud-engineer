@@ -68,6 +68,18 @@ jobs:
           releaseDraft: true
           # The updater reads the latest release, and GitHub leaves pre-releases out of that.
           prerelease: false
+      - name: Built app starts with its engine
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = Get-Item "apps/desktop/src-tauri/target/${{ matrix.target }}/release/ace-desktop.exe"
+          $app = Start-Process $exe.FullName -PassThru
+          Start-Sleep 20
+          if ($app.HasExited) { throw "The app closed by itself with code $($app.ExitCode)" }
+          $engine = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($app.Id)" | Where-Object Name -eq 'ace.exe'
+          if (-not $engine) { throw 'The app runs, but its engine does not' }
+          Write-Host "Running: $($exe.Name) with $($engine.Name)"
+          Stop-Process -Id $app.Id -Force
       - uses: actions/upload-artifact@v5
         with:
           name: ace-desktop-${{ matrix.name }}

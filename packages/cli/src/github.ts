@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { must, runTool } from './tools.js';
@@ -61,14 +61,10 @@ export async function cloneRepo(repo: string): Promise<string> {
   const base = projectsDir();
   const dir = join(base, name);
   if (existsSync(dir)) {
-    const url = await runTool(
-      'gh',
-      ['repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner'],
-      {
-        cwd: dir,
-      },
-    );
-    if (url.stdout.trim().toLowerCase() === repo.toLowerCase()) return dir;
+    const config = await readFile(join(dir, '.git/config'), 'utf8').catch(() => '');
+    const origin = /\[remote "origin"\][^[]*?url\s*=\s*(\S+)/.exec(config)?.[1] ?? '';
+    const found = /github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(origin)?.[1];
+    if (found?.toLowerCase() === repo.toLowerCase()) return dir;
     throw new Error(`${dir} already exists and is a different project. Rename or move it first.`);
   }
   await mkdir(base, { recursive: true });

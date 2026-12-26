@@ -37,6 +37,13 @@ describe('GitHub import', () => {
       await expect(cloneRepo(bad)).rejects.toThrow(/Not a GitHub repository/);
     await mkdir(join(dir, 'app'));
     await expect(cloneRepo('someone/app')).rejects.toThrow(/different project/);
+    await mkdir(join(dir, 'app/.git'));
+    await writeFile(
+      join(dir, 'app/.git/config'),
+      '[remote "origin"]\n\turl = https://github.com/Someone/app.git\n',
+    );
+    expect(await cloneRepo('someone/app')).toBe(join(dir, 'app'));
+    await expect(cloneRepo('other/app')).rejects.toThrow(/different project/);
   });
 });
 
