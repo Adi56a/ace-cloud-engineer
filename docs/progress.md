@@ -89,7 +89,7 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 | Tests: 19 passing (5 eval fixtures + auto-fix verification, scoring, fixer safety, schemas)                                                                                                              | ✅                               |
 | Grow to 25+ rules, ranked by the repo corpus                                                                                                                                                             | ⏳ Needs corpus (founder action) |
 | OSV dependency audit, client-bundle secret scan, AST-based analysis                                                                                                                                      | ⏳                               |
-| Optional AI review via own key / Ollama                                                                                                                                                                   | ✅                               |
+| Optional AI review via own key / Ollama                                                                                                                                                                  | ✅                               |
 | Publish: push to GitHub, npm package, MCP registry listing, docs site, badge                                                                                                                             | ⏳ Founder action (accounts)     |
 | Proof gate: 500 weekly scans, 20% fix activation                                                                                                                                                         | ⏳ After launch                  |
 
@@ -105,11 +105,11 @@ The rules find known patterns. The AI review looks for problems that need an und
 
 **Use it:** app → Settings → AI review, then the "AI review" tab of a project. Or `ace ai setup`, `ace ai review`, `ace ai off`. AI coding agents get the same instructions through the MCP tool `ace_review_brief`; ACE calls no AI in that case.
 
-| AI                        | Cost                             | Where the code goes         |
-| ------------------------- | -------------------------------- | --------------------------- |
-| Ollama                    | $0                               | stays on the computer       |
-| Claude                    | per use, shown before each run   | Anthropic                   |
-| OpenAI-compatible service | set by that service              | that service                |
+| AI                        | Cost                           | Where the code goes   |
+| ------------------------- | ------------------------------ | --------------------- |
+| Ollama                    | $0                             | stays on the computer |
+| Claude                    | per use, shown before each run | Anthropic             |
+| OpenAI-compatible service | set by that service            | that service          |
 
 **Safety**
 
@@ -121,12 +121,12 @@ The rules find known patterns. The AI review looks for problems that need an und
 
 **Measured quality** (`evals/ai`, one small app with 4 planted problems, workflow `ai-eval.yml` on GitHub's free machines, 2026-12-26)
 
-| Model            | Found    | Other findings | Time   | Note                                           |
-| ---------------- | -------- | -------------- | ------ | ---------------------------------------------- |
-| qwen2.5-coder:3b | 1-2 of 4 | 1-3            | 1-2 min | suggested free model; repeats itself          |
-| gemma3:4b        | 2 of 4   | 4              | 7 min  | 1 run, before the multi-line quote fix         |
-| qwen3:8b         | 1 of 4   | 0              | 14 min | 1 run, before the multi-line quote fix         |
-| qwen3:4b, qwen2.5-coder:7b | - | -             | -      | stopped, not finished after 30 min             |
+| Model                      | Found    | Other findings | Time    | Note                                   |
+| -------------------------- | -------- | -------------- | ------- | -------------------------------------- |
+| qwen2.5-coder:3b           | 1-2 of 4 | 1-3            | 1-2 min | suggested free model; repeats itself   |
+| gemma3:4b                  | 2 of 4   | 4              | 7 min   | 1 run, before the multi-line quote fix |
+| qwen3:8b                   | 1 of 4   | 0              | 14 min  | 1 run, before the multi-line quote fix |
+| qwen3:4b, qwen2.5-coder:7b | -        | -              | -       | stopped, not finished after 30 min     |
 
 Free local models are hints at best. **Claude and OpenAI-compatible services are tested only against stand-in servers, not a real account** (needs a key). The planted problems match the questions in the prompt, so real apps may score lower.
 
@@ -149,7 +149,7 @@ Free local models are hints at best. **Claude and OpenAI-compatible services are
 | Tests: 20 passing; lint, typecheck, build green; ACE scores this repo 100/100                                                                                           | ✅                                                           |
 | Engine size                                                                                                                                                             | ⚠️ still ~160 MB raw / ~82 MB compressed — accepted for beta |
 | GitHub repo picker + sign-in, native notifications, auto-updater, onboarding polish, usability test with 5 users                                                        | ⏳                                                           |
-| AI review (own key / Ollama)                                                                                                                                      | ✅ see "AI review" below                                   |
+| AI review (own key / Ollama)                                                                                                                                            | ✅ see "AI review" below                                     |
 
 **How to open the unsigned beta:** Windows — "More info → Run anyway" on the SmartScreen prompt. macOS — right-click the app → Open (or System Settings → Privacy & Security → Open Anyway). Linux — `chmod +x` the AppImage.
 

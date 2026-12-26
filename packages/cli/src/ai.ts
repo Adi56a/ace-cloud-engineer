@@ -218,7 +218,9 @@ async function status(): Promise<number> {
   const s = await aiStatus();
   if (!s.config) {
     out('AI is off (the rule-based check does not need it). Turn it on with one of:');
-    out('  ace ai setup --provider ollama     free, on this computer (needs ollama.com); small models miss a lot');
+    out(
+      '  ace ai setup --provider ollama     free, on this computer (needs ollama.com); small models miss a lot',
+    );
     out('  ace ai setup --provider claude     paid per use, larger online models');
     out(
       '  ace ai setup --provider openai-compatible --base-url <https://…/v1> --model <name>\n                                     other services; some have a free tier',
