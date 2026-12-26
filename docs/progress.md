@@ -75,14 +75,14 @@ The old `backend/.env` held a **GitHub App private key, GitHub client secret, JW
 
 The planned features of Stages 1, 2 and 3 are built. **No stage has passed its proof gate**, because those count real users and there are none yet.
 
-| Next                                                                                                         | Who                                 |
-| ------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
-| Rotate the prototype's secrets (urgent, see above)                                                           | Founder                             |
-| Publish the first beta: push the tag `v0.2.0`, test the draft installers, press Publish                      | Founder decides                     |
-| Turn on the docs site: Settings → Pages → GitHub Actions, then run the workflow "Docs site"                  | Founder decides                     |
-| Publish to npm: `pnpm build`, `pnpm --filter @ace/cli npm-package`, then `npm publish` in `packages/cli/npm` | Founder (npm account)               |
-| Watch 5 people use the app; 20 interviews                                                                    | Founder                             |
-| Stage 4 (server, billing, on-call)                                                                           | Only after people use Stages 1 to 3 |
+| Next                                                                                                               | Who                                 |
+| ------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| Rotate the prototype's secrets (urgent, see above)                                                                 | Founder                             |
+| Try the draft beta `v0.2.0` (built 2026-12-27, all installers and signed update files present), then press Publish | Founder                             |
+| Turn on the docs site: Settings → Pages → GitHub Actions, then run the workflow "Docs site"                        | Founder decides                     |
+| Publish to npm: `pnpm build`, `pnpm --filter @ace/cli npm-package`, then `npm publish` in `packages/cli/npm`       | Founder (npm account)               |
+| Watch 5 people use the app; 20 interviews                                                                          | Founder                             |
+| Stage 4 (server, billing, on-call)                                                                                 | Only after people use Stages 1 to 3 |
 
 **Update signing key:** `../_ace-updater-key/ace.key`, outside the repository, also stored as a GitHub secret. Back it up. If it is lost, installed apps can no longer be updated.
 
@@ -149,7 +149,7 @@ Free local models are hints at best. **Claude and OpenAI-compatible services are
 
 ## Stage 2 — ACE Desktop Beta + Guard: Status
 
-**Built. The beta is not published.**
+**Built. The beta `v0.2.0` is a draft release, waiting for a hands-on test.**
 
 | Item                                                                                                                                                                    | Status                                                                  |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
