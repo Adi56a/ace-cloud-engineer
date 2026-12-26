@@ -1,5 +1,23 @@
+import {
+  firebaseOpenRules,
+  noRateLimit,
+  supabaseOpenTables,
+  unauthenticatedWrite,
+} from './access.js';
 import { devServerStart, hardcodedLocalhost, runtimeNotPinned, undocumentedEnv } from './config.js';
+import { vulnerableDependency } from './dependencies.js';
 import { missingHealthCheck, missingLockfile } from './reliability.js';
+import {
+  endlessCalls,
+  envNotInBrowser,
+  fixedServerPort,
+  llmWithoutLimit,
+  noErrorHandler,
+  noErrorTracking,
+  noGracefulShutdown,
+  noMigrations,
+  swallowedErrors,
+} from './runtime.js';
 import {
   clientSideSdk,
   committedSecret,
@@ -24,6 +42,20 @@ export const RULES: readonly Rule[] = [
   runtimeNotPinned,
   missingHealthCheck,
   missingLockfile,
+  supabaseOpenTables,
+  firebaseOpenRules,
+  unauthenticatedWrite,
+  noRateLimit,
+  fixedServerPort,
+  envNotInBrowser,
+  noMigrations,
+  noErrorHandler,
+  noGracefulShutdown,
+  swallowedErrors,
+  noErrorTracking,
+  llmWithoutLimit,
+  endlessCalls,
+  vulnerableDependency,
 ];
 
 export function getRule(id: string): Rule | undefined {

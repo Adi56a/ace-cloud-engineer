@@ -9,6 +9,8 @@ import { loadWorkspace, type Workspace } from './workspace.js';
 export interface CheckOptions {
   /** Only run these rule IDs. */
   rules?: readonly string[] | undefined;
+  /** Also look up package versions on osv.dev. Sends package names and versions, never code. */
+  online?: boolean | undefined;
 }
 
 export interface CheckResult {
@@ -27,6 +29,7 @@ export async function runCheck(path: string, opts: CheckOptions = {}): Promise<C
   const ctx: RuleContext = {
     ws,
     app,
+    online: opts.online === true,
     filesOf: (svc) => filesOfService(ws, svc.service.path, app.services),
   };
 
@@ -34,10 +37,26 @@ export async function runCheck(path: string, opts: CheckOptions = {}): Promise<C
     ? RULES.filter((r) => opts.rules?.some((id) => id.toUpperCase() === r.id))
     : RULES;
 
+  const notes: string[] = [];
+  if (app.services.length === 0)
+    notes.push(
+      'No app was recognised in this folder, so most checks did not run. Choose the folder that contains package.json or requirements.txt.',
+    );
   const findings: Finding[] = [];
   const raw = new Map<string, { rule: Rule; finding: RawFinding }>();
   for (const rule of selected) {
-    for (const f of await rule.check(ctx)) {
+    let reported: RawFinding[];
+    try {
+      reported = await rule.check(ctx);
+    } catch (e) {
+      // Without internet the local checks are still worth showing, but say what is missing.
+      if (!rule.online) throw e;
+      notes.push(
+        `Packages were not checked for known security holes: osv.dev could not be reached (${e instanceof Error ? e.message : String(e)}).`,
+      );
+      continue;
+    }
+    for (const f of reported) {
       if (await isSuppressed(ws, rule.id, f)) continue;
       const id = [rule.id, f.file ?? f.service ?? '', f.line ?? ''].join(':');
       if (raw.has(id)) continue;
@@ -47,7 +66,7 @@ export async function runCheck(path: string, opts: CheckOptions = {}): Promise<C
           id,
           ruleId: rule.id,
           pillar: rule.pillar,
-          severity: rule.severity,
+          severity: f.severity ?? rule.severity,
           title: rule.title,
           service: f.service,
           file: f.file,
@@ -77,6 +96,7 @@ export async function runCheck(path: string, opts: CheckOptions = {}): Promise<C
     pillars: pillarScores(findings),
     counts: severityCounts(findings),
     findings,
+    ...(notes.length ? { notes } : {}),
   };
   return { report, app, raw, ctx };
 }

@@ -41,6 +41,7 @@ code{font-size:.85em;color:#475569}.meta,small{color:#64748b;font-size:.8rem}
 <div class="top"><div class="score">${report.score}</div><div><h1>Production Readiness Score</h1>
 <small>${esc(report.root)} · ${esc(report.scannedAt)} · ${report.filesScanned} files · ACE ${esc(report.tool.version)}</small></div></div>
 <div class="ps">${pillars}</div>
+${(report.notes ?? []).map((n) => `<p><strong>Note:</strong> ${esc(n)}</p>`).join('')}
 ${rows || '<p>No issues found by the current rules.</p>'}
 <p class="meta">Generated locally by ACE. No code left this machine.</p>
 </body></html>

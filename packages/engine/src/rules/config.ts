@@ -96,6 +96,9 @@ export const hardcodedLocalhost: Rule = {
         const lineStart = text.lastIndexOf('\n', m.index ?? 0) + 1;
         const lineEnd = text.indexOf('\n', m.index ?? 0);
         const lineText = text.slice(lineStart, lineEnd === -1 ? undefined : lineEnd);
+        // `NODE_ENV === 'production' ? … : 'http://localhost'` may span a few lines.
+        const before = text.slice(0, lineStart).split('\n').slice(-4).join('\n');
+        if (/NODE_ENV|env\.(?:DEV|PROD)\b|(?:\|\||\?\?)\s*$/.test(before)) continue;
         // `process.env.X || 'http://localhost'` is a dev fallback, not a hardcoded value.
         if (/(process\.env|import\.meta\.env|os\.environ|os\.getenv|\?\?|\|\|)/.test(lineText))
           continue;

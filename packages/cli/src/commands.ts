@@ -26,10 +26,11 @@ export interface CheckFlags {
   failOn?: string | undefined;
   rules?: string[] | undefined;
   verbose?: boolean | undefined;
+  online?: boolean | undefined;
 }
 
 export async function cmdCheck(path: string, flags: CheckFlags): Promise<number> {
-  const { report } = await runCheck(path, { rules: flags.rules });
+  const { report } = await runCheck(path, { rules: flags.rules, online: flags.online });
   let text: string;
   switch (flags.format) {
     case 'json':

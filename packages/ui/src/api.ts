@@ -161,8 +161,10 @@ export const api = {
   projects: () => call<Project[]>('/api/projects'),
   addProject: (path: string) => call<Project>('/api/projects', 'POST', { path }),
   removeProject: (id: string) => call<{ removed: string }>(`/api/projects/${id}`, 'DELETE'),
-  report: (id: string) =>
-    call<{ project: Project; report: CheckReport }>(`/api/projects/${id}/report`),
+  report: (id: string, online = false) =>
+    call<{ project: Project; report: CheckReport }>(
+      `/api/projects/${id}/report${online ? '?online=1' : ''}`,
+    ),
   history: (id: string) => call<HistoryEntry[]>(`/api/projects/${id}/history`),
   previewFix: (id: string, ids: string[]) =>
     call<FixPreview>(`/api/projects/${id}/fix/preview`, 'POST', { ids }),

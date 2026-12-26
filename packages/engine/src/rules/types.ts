@@ -5,6 +5,8 @@ import type { Workspace } from '../workspace.js';
 export interface RuleContext {
   ws: Workspace;
   app: DetectedApp;
+  /** The user allowed looking up package names on osv.dev. */
+  online: boolean;
   /** Files belonging to a service (nested services excluded). */
   filesOf(service: DetectedService): string[];
 }
@@ -18,6 +20,8 @@ export interface RawFinding {
   evidence?: string | undefined;
   /** Whether this specific occurrence can be fixed automatically. */
   fixable?: boolean | undefined;
+  /** Overrides the rule's severity for this occurrence. */
+  severity?: Severity | undefined;
 }
 
 /** A full-file replacement. `before` is null when the file is new. */
@@ -37,6 +41,8 @@ export interface Rule {
   /** What to do about it, in plain language. */
   howToFix: string;
   fix: FixKind;
+  /** Needs the internet; skipped unless the user turned online checks on. */
+  online?: boolean;
   check(ctx: RuleContext): Promise<RawFinding[]>;
   applyFix?(ctx: RuleContext, finding: RawFinding): Promise<FilePatch[]>;
 }

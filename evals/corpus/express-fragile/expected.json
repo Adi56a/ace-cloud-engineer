@@ -1,0 +1,20 @@
+{
+  "description": "Express 4 API that ignores PORT, never catches errors and lets anyone delete.",
+  "mustInclude": [
+    "ACE-SEC-006",
+    "ACE-CFG-004",
+    "ACE-REL-001",
+    "ACE-REL-003",
+    "ACE-REL-004",
+    "ACE-OBS-002"
+  ],
+  "mustNotInclude": [
+    "ACE-SEC-001",
+    "ACE-CFG-003",
+    "ACE-REL-005"
+  ],
+  "autoFixRemoves": [
+    "ACE-CFG-004",
+    "ACE-CFG-001"
+  ]
+}

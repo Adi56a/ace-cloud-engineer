@@ -108,7 +108,7 @@ export async function startServer(opts: ServerOptions): Promise<void> {
     if (url.pathname.startsWith('/api/')) {
       if (!validToken(req.headers['x-ace-token']))
         return send(res, 401, { error: 'Missing or invalid token' });
-      return api(req, res, url.pathname);
+      return api(req, res, url.pathname, url.searchParams);
     }
     if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
     return serveStatic(res, url.pathname);
@@ -119,7 +119,12 @@ export async function startServer(opts: ServerOptions): Promise<void> {
     return timingSafeEqual(Buffer.from(value), Buffer.from(token));
   }
 
-  async function api(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
+  async function api(
+    req: IncomingMessage,
+    res: ServerResponse,
+    path: string,
+    query: URLSearchParams,
+  ): Promise<void> {
     const method = req.method ?? 'GET';
     if (path === '/api/info' && method === 'GET') {
       return send(res, 200, {
@@ -216,7 +221,9 @@ export async function startServer(opts: ServerOptions): Promise<void> {
       return send(res, 200, { removed: project.id });
     }
     if (action === '/report' && method === 'GET') {
-      const { report } = await runCheck(project.path);
+      const { report } = await runCheck(project.path, {
+        online: query.get('online') === '1',
+      });
       await store.record(project.id, report);
       return send(res, 200, { project: store.get(project.id), report });
     }

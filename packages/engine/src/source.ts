@@ -10,7 +10,7 @@ export function isCode(path: string): boolean {
 /** Tests, fixtures, mocks and examples are excluded from most production rules. */
 export function isTestOrExample(path: string): boolean {
   return (
-    /(^|\/)(__tests__|tests?|spec|__mocks__|fixtures?|examples?|e2e|cypress|playwright|stories)(\/|$)/i.test(
+    /(^|\/)(__tests__|(?:[\w-]+[_-])?tests?|spec|__mocks__|fixtures?|examples?|e2e|cypress|playwright|stories)(\/|$)/i.test(
       path,
     ) ||
     /\.(test|spec|stories)\.[^/]+$/.test(path) ||

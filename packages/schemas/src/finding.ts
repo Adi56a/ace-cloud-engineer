@@ -45,5 +45,7 @@ export const CheckReport = z.object({
   pillars: z.array(PillarScore),
   counts: z.record(Severity, z.number().int()),
   findings: z.array(Finding),
+  /** Limits of this check that the reader must know about. */
+  notes: z.array(z.string()).optional(),
 });
 export type CheckReport = z.infer<typeof CheckReport>;

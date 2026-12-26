@@ -1,5 +1,6 @@
 import { AppModel, type PackageManager, Service, type Stack } from '@ace/schemas';
 import { BUILTIN_ENV, findEnvUsages, isPublicEnvName, isSecretEnvName } from './env.js';
+import { isTestOrExample } from './source.js';
 import { dirOf, joinRel, type Workspace } from './workspace.js';
 
 type Json = Record<string, unknown>;
@@ -75,6 +76,16 @@ export async function detectApp(ws: Workspace, name?: string): Promise<DetectedA
     if (workspaceGlobs.some((g) => matchesGlob(dir, g))) candidates.add(dir);
     else if (depth === 1 && COMMON_SERVICE_DIRS.includes(dir)) candidates.add(dir);
     else if (depth === 2 && /^(apps|services)\//.test(dir)) candidates.add(dir);
+  }
+
+  // Nothing at the usual places: use the nearest folders that hold an app (my-app/package.json).
+  if (candidates.size === 0) {
+    const dirs = ws.files
+      .filter((f) => /(^|\/)(package\.json|requirements\.txt|pyproject\.toml)$/.test(f))
+      .map(dirOf)
+      .filter((d) => !isTestOrExample(`${d}/`));
+    const depth = Math.min(...dirs.map((d) => d.split('/').length));
+    if (depth <= 2) for (const d of dirs) if (d.split('/').length === depth) candidates.add(d);
   }
 
   const services: DetectedService[] = [];

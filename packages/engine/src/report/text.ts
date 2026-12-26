@@ -29,6 +29,8 @@ export function renderText(report: CheckReport, opts: TextOptions = {}): string 
   );
   lines.push('');
 
+  for (const n of report.notes ?? []) lines.push(`  ${c.yellow('NOTE')}     ${n}`);
+
   if (report.findings.length === 0) {
     lines.push(c.green('  No issues found by the current rules.'));
   }

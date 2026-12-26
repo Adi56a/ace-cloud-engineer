@@ -27,6 +27,7 @@ export function renderMarkdown(report: CheckReport, opts: MarkdownOptions = {}):
   lines.push(`|${report.pillars.map(() => ':-:').join('|')}|`);
   lines.push(`| ${report.pillars.map((p) => String(p.score)).join(' | ')} |`);
   lines.push('');
+  for (const n of report.notes ?? []) lines.push(`> ⚠️ ${n}`, '');
   if (report.findings.length === 0) {
     lines.push('✅ No issues found by the current rules.');
   } else {

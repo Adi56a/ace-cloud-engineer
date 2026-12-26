@@ -1,31 +1,8 @@
+import { secretsInBuild } from '../bundle.js';
 import { findEnvUsages, isKnownPublicKeyName, isPublicEnvName, isSecretEnvName } from '../env.js';
+import { looksFake, SECRET_PATTERNS } from '../secrets.js';
 import { hasUseClient, isCode, isTestOrExample, lineAt, mask, stripJsComments } from '../source.js';
 import type { RawFinding, Rule } from './types.js';
-
-export interface SecretPattern {
-  label: string;
-  re: RegExp;
-}
-
-export const SECRET_PATTERNS: SecretPattern[] = [
-  { label: 'AWS access key', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
-  {
-    label: 'GitHub token',
-    re: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b|\bgithub_pat_[A-Za-z0-9_]{60,}/g,
-  },
-  { label: 'Anthropic API key', re: /\bsk-ant-[A-Za-z0-9_-]{32,}/g },
-  { label: 'OpenAI-style API key', re: /\bsk-(?:proj-|svcacct-)?(?!ant-)[A-Za-z0-9_-]{32,}/g },
-  { label: 'Stripe live secret key', re: /\b[rs]k_live_[0-9a-zA-Z]{20,}/g },
-  { label: 'Slack token', re: /\bxox[abprs]-[A-Za-z0-9-]{10,}/g },
-  {
-    label: 'Private key',
-    re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP |ENCRYPTED )?PRIVATE KEY-----/g,
-  },
-  {
-    label: 'Database URL with password',
-    re: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?):\/\/[^\s:'"`@/]+:[^\s@'"`/]{3,}@[^\s'"`]+/g,
-  },
-];
 
 const PLACEHOLDER =
   /x{5,}|\*{4,}|your[_-]|<[^>]*>|\$\{|example|placeholder|dummy|changeme|replace[_-]?me|redacted/i;
@@ -60,11 +37,18 @@ export const committedSecret: Rule = {
       const text = await ws.read(file);
       if (!text) continue;
       const seen = new Set<string>();
-      for (const { label, re } of SECRET_PATTERNS) {
+      for (const { label, re, accept } of SECRET_PATTERNS) {
         re.lastIndex = 0;
         for (const m of text.matchAll(re)) {
           const value = m[0];
-          if (PLACEHOLDER.test(value)) continue;
+          if (
+            PLACEHOLDER.test(value) ||
+            (accept &&
+              !accept(value, text.slice(m.index + value.length, m.index + value.length + 120)))
+          )
+            continue;
+          if (label !== 'Private key' && label !== 'Database URL with password' && looksFake(value))
+            continue;
           if (label === 'Database URL with password' && LOCAL_DB.test(value)) continue;
           const line = lineAt(text, m.index ?? 0);
           const key = `${label}:${line}`;
@@ -106,6 +90,7 @@ export const publicSecretEnv: Rule = {
           evidence: u.name,
         });
       }
+      out.push(...(await secretsInBuild(ctx.ws, svc)));
     }
     return out;
   },

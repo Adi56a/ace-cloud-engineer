@@ -25,6 +25,10 @@ const ALWAYS_IGNORED = [
 
 const MAX_FILE_BYTES = 1_000_000;
 const MAX_FILES = 20_000;
+/** Lockfiles are often larger than source files, and binary ones only need to exist. */
+const LOCKFILE =
+  /^(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|poetry\.lock|uv\.lock)$/;
+const MAX_LOCKFILE_BYTES = 40_000_000;
 
 const TEXT_EXTENSIONS = new Set([
   '.js',
@@ -49,6 +53,7 @@ const TEXT_EXTENSIONS = new Set([
   '.html',
   '.css',
   '.sql',
+  '.prisma',
   '.rules',
   '.lock',
   '.cfg',
@@ -62,7 +67,7 @@ const TEXT_EXTENSIONS = new Set([
 
 /**
  * A read-only view of a project directory. Paths are POSIX-style and relative to the root.
- * Respects the root .gitignore, never follows symlinks, and skips large or binary files.
+ * Respects .gitignore files at every level, never follows symlinks, and skips large or binary files.
  */
 export interface Workspace {
   readonly root: string;
@@ -78,18 +83,18 @@ export interface Workspace {
 
 export async function loadWorkspace(root: string): Promise<Workspace> {
   const gitignoreText = await readFile(join(root, '.gitignore'), 'utf8').catch(() => null);
-  const ig = ignore().add(ALWAYS_IGNORED.map((d) => `${d}/`));
+  const always = ignore().add(ALWAYS_IGNORED.map((d) => `${d}/`));
   const gitignore = ignore();
   if (gitignoreText) {
-    ig.add(gitignoreText);
     gitignore.add(gitignoreText);
   }
   // .aceignore (gitignore syntax) excludes paths from ACE only, e.g. test fixtures.
   const aceignoreText = await readFile(join(root, '.aceignore'), 'utf8').catch(() => null);
-  if (aceignoreText) ig.add(aceignoreText);
+  const ace = aceignoreText ? ignore().add(aceignoreText) : null;
 
   const files: string[] = [];
-  await walk(root, root, ig, files);
+  const skip = (rel: string) => always.ignores(rel) || (ace?.ignores(rel) ?? false);
+  await walk(root, root, skip, [], files);
   files.sort();
 
   const fileSet = new Set(files);
@@ -120,7 +125,29 @@ export async function loadWorkspace(root: string): Promise<Workspace> {
   };
 }
 
-async function walk(root: string, dir: string, ig: Ignore, out: string[]): Promise<void> {
+interface Level {
+  /** Folder of the .gitignore, as a prefix ("" for the root). */
+  prefix: string;
+  ig: Ignore;
+}
+
+/** Like git: the deepest .gitignore that mentions a path decides. */
+function gitIgnores(levels: readonly Level[], rel: string): boolean {
+  for (const { prefix, ig } of [...levels].reverse()) {
+    const r = ig.test(rel.slice(prefix.length));
+    if (r.ignored) return true;
+    if (r.unignored) return false;
+  }
+  return false;
+}
+
+async function walk(
+  root: string,
+  dir: string,
+  skip: (rel: string) => boolean,
+  parents: readonly Level[],
+  out: string[],
+): Promise<void> {
   if (out.length >= MAX_FILES) return;
   let entries: import('node:fs').Dirent[];
   try {
@@ -128,17 +155,24 @@ async function walk(root: string, dir: string, ig: Ignore, out: string[]): Promi
   } catch {
     return;
   }
+  let levels = parents;
+  if (entries.some((e) => e.name === '.gitignore' && e.isFile())) {
+    const text = await readFile(join(dir, '.gitignore'), 'utf8').catch(() => '');
+    const at = relative(root, dir).split(sep).join(posix.sep);
+    levels = [...parents, { prefix: at ? `${at}/` : '', ig: ignore().add(text) }];
+  }
   for (const entry of entries) {
     if (entry.isSymbolicLink()) continue;
     const abs = join(dir, entry.name);
     const rel = relative(root, abs).split(sep).join(posix.sep);
     if (entry.isDirectory()) {
-      if (ig.ignores(`${rel}/`)) continue;
-      await walk(root, abs, ig, out);
+      if (skip(`${rel}/`) || gitIgnores(levels, `${rel}/`)) continue;
+      await walk(root, abs, skip, levels, out);
     } else if (entry.isFile()) {
-      if (ig.ignores(rel) || !isTextCandidate(entry.name)) continue;
+      if (skip(rel) || gitIgnores(levels, rel) || !isTextCandidate(entry.name)) continue;
       const st = await lstat(abs).catch(() => null);
-      if (!st || st.size > MAX_FILE_BYTES) continue;
+      if (!st || st.size > (LOCKFILE.test(entry.name) ? MAX_LOCKFILE_BYTES : MAX_FILE_BYTES))
+        continue;
       out.push(rel);
       if (out.length >= MAX_FILES) return;
     }
@@ -148,7 +182,7 @@ async function walk(root: string, dir: string, ig: Ignore, out: string[]): Promi
 function isTextCandidate(name: string): boolean {
   if (name === 'Dockerfile' || name === 'Procfile' || name.startsWith('.env')) return true;
   if (name === '.gitignore' || name === '.nvmrc' || name === '.node-version') return true;
-  if (name === '.python-version') return true;
+  if (name === '.python-version' || LOCKFILE.test(name)) return true;
   const dot = name.lastIndexOf('.');
   if (dot <= 0) return false;
   return TEXT_EXTENSIONS.has(name.slice(dot).toLowerCase());

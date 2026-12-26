@@ -33,11 +33,18 @@ export function ProjectView({
   const [preview, setPreview] = useState<{ ids: string[]; result: FixPreview } | null>(null);
   const [tab, setTab] = useState<'issues' | 'ai' | 'history'>('issues');
 
+  // Remembered on this computer so the score does not jump between scans.
+  const [online, setOnline] = useState(() => localStorage.getItem('ace-online') === '1');
+  const toggleOnline = (on: boolean) => {
+    localStorage.setItem('ace-online', on ? '1' : '0');
+    setOnline(on);
+  };
+
   const scan = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const r = await api.report(id);
+      const r = await api.report(id, online);
       setProject(r.project);
       setReport(r.report);
       setHistory(await api.history(id));
@@ -46,7 +53,7 @@ export function ProjectView({
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, online]);
 
   useEffect(() => {
     void scan();
@@ -122,6 +129,19 @@ export function ProjectView({
               <div className="mt-1 text-xs text-slate-500">
                 {report.filesScanned} files · {report.durationMs} ms · runs 100% locally
               </div>
+              <label className="mt-3 flex items-start gap-2 text-xs text-slate-600">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={online}
+                  disabled={loading}
+                  onChange={(e) => toggleOnline(e.target.checked)}
+                />
+                <span>
+                  Also check packages for known security holes. Sends only package names and
+                  versions to osv.dev, never your code.
+                </span>
+              </label>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {report.pillars.map((p) => (
@@ -142,6 +162,15 @@ export function ProjectView({
               ))}
             </div>
           </section>
+
+          {report.notes?.map((n) => (
+            <div
+              key={n}
+              className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+            >
+              {n}
+            </div>
+          ))}
 
           <div className="mt-8 mb-3 flex items-center justify-between gap-2">
             <div className="flex gap-1 rounded-lg bg-slate-200 p-1 text-sm">

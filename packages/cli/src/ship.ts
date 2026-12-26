@@ -48,7 +48,7 @@ export function renderPlan(plan: ShipPlan): string {
   if (plan.secrets.length) {
     L.push('');
     L.push(
-      `Secrets to create yourself in AWS Secrets Manager (ACE never sees the values): ${plan.secrets.join(', ')}`,
+      `Secrets to create yourself in AWS Parameter Store (free; ACE never sees the values): ${plan.secrets.join(', ')}`,
     );
   }
   L.push(`\nPlan hash: ${plan.planHash}`);

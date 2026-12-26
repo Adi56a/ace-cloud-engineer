@@ -12,6 +12,9 @@ function input(name: string, fallback: string): string {
   return v === undefined || v === '' ? fallback : v.trim();
 }
 
+/** Look up package versions on osv.dev (names and versions only). */
+const ONLINE = input('online', 'false') === 'true';
+
 async function setOutput(name: string, value: string | number): Promise<void> {
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `${name}=${value}\n`);
 }
@@ -48,7 +51,7 @@ async function checkBase(
   try {
     await git(['fetch', '--no-tags', '--depth=1', 'origin', sha], workspace).catch(() => undefined);
     await git(['worktree', 'add', '--detach', dir, sha], workspace);
-    return (await runCheck(join(dir, subdir))).report;
+    return (await runCheck(join(dir, subdir), { online: ONLINE })).report;
   } catch (e) {
     console.log(
       `::warning::Could not check the base branch (${e instanceof Error ? e.message : String(e)}). Showing absolute results only.`,
@@ -102,7 +105,7 @@ async function main(): Promise<number> {
     return 2;
   }
 
-  const { report } = await runCheck(resolve(workspace, subdir));
+  const { report } = await runCheck(resolve(workspace, subdir), { online: ONLINE });
   await writeFile(sarifFile, renderSarif(report), 'utf8');
 
   const event = await readEvent();

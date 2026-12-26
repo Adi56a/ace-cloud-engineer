@@ -1,0 +1,23 @@
+{
+  "description": "Next.js app whose data and AI budget are open to everyone.",
+  "mustInclude": [
+    "ACE-SEC-004",
+    "ACE-SEC-005",
+    "ACE-SEC-006",
+    "ACE-SEC-010",
+    "ACE-CFG-006",
+    "ACE-REL-002",
+    "ACE-OBS-001",
+    "ACE-OBS-002",
+    "ACE-CST-001",
+    "ACE-CST-002"
+  ],
+  "mustNotInclude": [
+    "ACE-SEC-001",
+    "ACE-SEC-002",
+    "ACE-SEC-003",
+    "ACE-REL-005",
+    "ACE-CFG-004"
+  ],
+  "maxScore": 59
+}

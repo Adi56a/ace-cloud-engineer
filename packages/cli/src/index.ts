@@ -17,6 +17,8 @@ Usage:
       --output <file>       Write the report to a file
       --fail-on <severity>  Exit 1 if a finding at or above this severity exists (for CI)
       --rule <id>           Only run this rule (repeatable)
+      --online              Also check your packages for known security holes (sends only
+                            package names and versions to osv.dev)
       --verbose             Explain why each issue matters
   ace fix [path]            Preview automatic fixes as a diff (writes nothing)
       --apply               Write the fixes to disk
@@ -73,6 +75,7 @@ async function main(argv: string[]): Promise<number> {
       'fail-on': { type: 'string' },
       rule: { type: 'string', multiple: true },
       verbose: { type: 'boolean' },
+      online: { type: 'boolean' },
       apply: { type: 'boolean' },
       branch: { type: 'string' },
       pr: { type: 'boolean' },
@@ -119,6 +122,7 @@ async function main(argv: string[]): Promise<number> {
         failOn: values['fail-on'],
         rules: values.rule,
         verbose: values.verbose,
+        online: values.online,
       });
     case 'fix':
       return cmdFix(path, {

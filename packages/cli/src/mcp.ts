@@ -38,6 +38,11 @@ const TOOLS = [
           items: { type: 'string' },
           description: 'Optional rule IDs to run, e.g. ["ACE-SEC-001"].',
         },
+        online: {
+          type: 'boolean',
+          description:
+            'Also check packages for known security holes. Sends package names and versions (never code) to osv.dev, so ask the user first.',
+        },
       },
     },
   },
@@ -86,7 +91,10 @@ const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] });
 async function callTool(name: string, args: Args) {
   switch (name) {
     case 'ace_check': {
-      const { report } = await runCheck(resolve(str(args.path, '.')), { rules: strs(args.rules) });
+      const { report } = await runCheck(resolve(str(args.path, '.')), {
+        rules: strs(args.rules),
+        online: args.online === true,
+      });
       return text(JSON.stringify(report, null, 2));
     }
     case 'ace_explain': {

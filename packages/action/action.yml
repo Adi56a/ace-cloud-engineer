@@ -14,6 +14,9 @@ inputs:
   only-new:
     description: When true, only issues introduced by the pull request make the check fail.
     default: "true"
+  online:
+    description: Also check packages for known security holes. Sends only package names and versions to osv.dev.
+    default: "false"
   comment:
     description: Post (and update) a summary comment on the pull request.
     default: "true"

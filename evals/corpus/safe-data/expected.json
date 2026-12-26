@@ -1,0 +1,8 @@
+{
+  "description": "The open-data app with every problem solved: no findings expected.",
+  "mustInclude": [],
+  "mustNotInclude": [
+    "*"
+  ],
+  "minScore": 100
+}
